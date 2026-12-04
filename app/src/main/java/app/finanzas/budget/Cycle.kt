@@ -1,0 +1,35 @@
+package app.finanzas.budget
+
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+/** El "mes" del usuario: empieza al cobrar la nómina (entre el 27 y el 30) y termina el 26 siguiente. */
+data class CycleRange(val start: LocalDate, val endInclusive: LocalDate) {
+    operator fun contains(d: LocalDate) = !d.isBefore(start) && !d.isAfter(endInclusive)
+}
+
+private const val FALLBACK_DAY = 27
+private const val END_DAY = 26
+/** Una nómina que se adelanta unos días (festivos) sigue abriendo el ciclo. */
+private const val EARLY_TOLERANCE_DAYS = 5L
+/** Un segundo ingreso grande poco después de la nómina no abre otro ciclo. */
+private const val MIN_DAYS_BETWEEN_SALARIES = 20L
+private const val MAX_SALARY_AGE_DAYS = 40L
+
+fun currentCycle(today: LocalDate, salaryDates: List<LocalDate>): CycleRange {
+    val fallback = if (today.dayOfMonth >= FALLBACK_DAY) today.withDayOfMonth(FALLBACK_DAY)
+    else today.minusMonths(1).withDayOfMonth(FALLBACK_DAY)
+
+    val accepted = mutableListOf<LocalDate>()
+    for (d in salaryDates.filter { !it.isAfter(today) }.sorted()) {
+        val last = accepted.lastOrNull()
+        if (last == null || ChronoUnit.DAYS.between(last, d) >= MIN_DAYS_BETWEEN_SALARIES) accepted += d
+    }
+    val salary = accepted.lastOrNull()?.takeIf {
+        ChronoUnit.DAYS.between(it, today) <= MAX_SALARY_AGE_DAYS &&
+            !it.isBefore(fallback.minusDays(EARLY_TOLERANCE_DAYS))
+    }
+    val start = salary ?: fallback
+    val anchor = if (start.dayOfMonth >= 20) start.withDayOfMonth(1) else start.minusMonths(1).withDayOfMonth(1)
+    return CycleRange(start, anchor.plusMonths(1).withDayOfMonth(END_DAY))
+}

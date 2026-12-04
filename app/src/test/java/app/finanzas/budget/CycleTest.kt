@@ -1,0 +1,57 @@
+package app.finanzas.budget
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalDate
+
+class CycleTest {
+    private fun d(y: Int, m: Int, day: Int) = LocalDate.of(y, m, day)
+
+    @Test
+    fun salaryOn28StartsCycle() = assertEquals(
+        CycleRange(d(2026, 11, 28), d(2026, 12, 26)),
+        currentCycle(d(2026, 12, 4), listOf(d(2026, 11, 28))),
+    )
+
+    @Test
+    fun salaryOn30() = assertEquals(
+        d(2026, 11, 30),
+        currentCycle(d(2026, 12, 4), listOf(d(2026, 11, 30))).start,
+    )
+
+    @Test
+    fun noSalaryFallsBackTo27() = assertEquals(
+        CycleRange(d(2026, 11, 27), d(2026, 12, 26)),
+        currentCycle(d(2026, 12, 4), emptyList()),
+    )
+
+    @Test
+    fun salaryNotYetArrivedOn27UsesFallbackUntilItDoes() = assertEquals(
+        CycleRange(d(2026, 12, 27), d(2027, 1, 26)),
+        currentCycle(d(2026, 12, 27), listOf(d(2026, 11, 28))),
+    )
+
+    @Test
+    fun lateSalaryReplacesFallbackStart() = assertEquals(
+        CycleRange(d(2026, 12, 29), d(2027, 1, 26)),
+        currentCycle(d(2026, 12, 29), listOf(d(2026, 11, 28), d(2026, 12, 29))),
+    )
+
+    @Test
+    fun secondIncomeMidCycleDoesNotRestart() = assertEquals(
+        d(2026, 11, 28),
+        currentCycle(d(2026, 12, 10), listOf(d(2026, 11, 28), d(2026, 12, 8))).start,
+    )
+
+    @Test
+    fun oldSalaryIsIgnored() = assertEquals(
+        d(2026, 11, 27),
+        currentCycle(d(2026, 12, 4), listOf(d(2026, 9, 28))).start,
+    )
+
+    @Test
+    fun earlyMonthDayBeforeAnchor() = assertEquals(
+        CycleRange(d(2026, 11, 27), d(2026, 12, 26)),
+        currentCycle(d(2026, 12, 26), listOf(d(2026, 11, 27))),
+    )
+}
