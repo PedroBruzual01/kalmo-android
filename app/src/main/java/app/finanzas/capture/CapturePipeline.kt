@@ -1,0 +1,111 @@
+package app.finanzas.capture
+
+import app.finanzas.data.AppDatabase
+import app.finanzas.data.MovementEntity
+import app.finanzas.data.RawNotificationEntity
+import app.finanzas.domain.Direction
+import app.finanzas.domain.Kind
+import app.finanzas.domain.ParsedEvent
+import app.finanzas.domain.Status
+import app.finanzas.domain.keywordCategory
+import app.finanzas.domain.normalizeMerchant
+import java.time.Instant
+
+typealias NotificationParser = (pkg: String, title: String, text: String, postedAt: Instant, key: String) -> ParsedEvent?
+
+/** Lo que el canal de captura necesita mostrar al usuario. La implementación real usa notificaciones de Android. */
+interface Notifier {
+    suspend fun paymentCaptured(m: MovementEntity)
+    suspend fun incomeCaptured(m: MovementEntity)
+    fun cancel(movementId: Long)
+}
+
+/**
+ * Convierte cada notificación vigilada en, como mucho, un movimiento:
+ * guarda siempre el texto en bruto → interpreta → fusiona duplicados → empareja traspasos → avisa.
+ */
+class CapturePipeline(
+    private val db: AppDatabase,
+    private val notifier: Notifier,
+    private val parse: NotificationParser,
+    /** Clasificación de ingresos (nómina, extra…) — la aporta la Tarea 7. Devuelve true si ya lo resolvió. */
+    private val classifyIncome: suspend (MovementEntity) -> Boolean = { false },
+) {
+    suspend fun onNotification(pkg: String, title: String, text: String, postedAt: Instant, key: String) {
+        val rawId = db.rawNotifications().insert(RawNotificationEntity(pkg = pkg, title = title, text = text, postedAt = postedAt, parsed = false))
+        val ev = parse(pkg, title, text, postedAt, key) ?: return
+        db.rawNotifications().markParsed(rawId)
+        if (db.movements().byKey(key) != null) return
+
+        val recent = db.movements().recentCapturedSince(postedAt.minus(TRANSFER_WINDOW))
+        when (ev.direction) {
+            Direction.OUT -> onOutgoing(ev, recent)
+            Direction.IN -> onIncoming(ev, recent)
+        }
+    }
+
+    private suspend fun onOutgoing(ev: ParsedEvent, recent: List<MovementEntity>) {
+        val dup = recent.firstOrNull { it.kind == Kind.EXPENSE && it.direction == Direction.OUT && isSamePayment(it.asEvent(), ev) }
+        if (dup != null) {
+            mergeDuplicate(dup, ev)
+            return
+        }
+        if (ev.looksLikeTransfer) {
+            // Esperamos la entrada en la otra cuenta; mientras, no es un gasto ni se avisa.
+            db.movements().insertIgnore(ev.toEntity(Kind.TRANSFER, Status.CONFIRMED, categoryId = null))
+            return
+        }
+        val categoryId = categoryFor(ev.merchant)
+        val id = db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.PENDING, categoryId))
+        if (id > 0) notifier.paymentCaptured(db.movements().get(id)!!)
+    }
+
+    private suspend fun onIncoming(ev: ParsedEvent, recent: List<MovementEntity>) {
+        val out = recent.firstOrNull {
+            it.transferPairId == null && it.direction == Direction.OUT &&
+                (it.kind == Kind.TRANSFER || it.kind == Kind.EXPENSE) && isTransferPair(it.asEvent(), ev)
+        }
+        if (out != null) {
+            val inId = db.movements().insertIgnore(ev.toEntity(Kind.TRANSFER, Status.CONFIRMED, null).copy(transferPairId = out.id))
+            if (inId <= 0) return
+            if (out.kind == Kind.EXPENSE) notifier.cancel(out.id)
+            db.movements().update(out.copy(kind = Kind.TRANSFER, status = Status.CONFIRMED, categoryId = null, transferPairId = inId))
+            return
+        }
+        val id = db.movements().insertIgnore(ev.toEntity(Kind.INCOME, Status.PENDING, null))
+        if (id <= 0) return
+        val saved = db.movements().get(id)!!
+        if (!classifyIncome(saved)) notifier.incomeCaptured(saved)
+    }
+
+    private suspend fun mergeDuplicate(existing: MovementEntity, ev: ParsedEvent) {
+        val best = preferred(existing.asEvent(), ev)
+        if (best === ev || existing.merchant == null && ev.merchant != null) {
+            val merchant = ev.merchant ?: existing.merchant
+            val category = if (existing.status == Status.PENDING) categoryFor(merchant) else existing.categoryId
+            db.movements().update(existing.copy(merchant = merchant, categoryId = category, account = existing.account ?: ev.account))
+        } else if (existing.account == null && ev.account != null) {
+            db.movements().update(existing.copy(account = ev.account))
+        }
+    }
+
+    /** Primero lo aprendido para ese comercio; si no, la pista por palabras clave. */
+    private suspend fun categoryFor(merchant: String?): Long? {
+        if (merchant == null) return db.categories().findByName("Otros")?.id
+        db.merchantRules().find(normalizeMerchant(merchant))?.let { return it.categoryId }
+        return db.categories().findByName(keywordCategory(merchant))?.id
+    }
+}
+
+private fun MovementEntity.asEvent() = ParsedEvent(
+    source = source, account = account, direction = direction, amountCents = amountCents,
+    merchant = merchant, method = method, looksLikeTransfer = kind == Kind.TRANSFER,
+    postedAt = occurredAt, notificationKey = notificationKey ?: "",
+)
+
+private fun ParsedEvent.toEntity(kind: Kind, status: Status, categoryId: Long?) = MovementEntity(
+    amountCents = amountCents, kind = kind, status = status, categoryId = categoryId,
+    merchant = merchant, note = null,
+    method = method, account = account, source = source, occurredAt = postedAt,
+    notificationKey = notificationKey, transferPairId = null, direction = direction,
+)

@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "358e44541b8ddab7366656fa379bcdf4",
+    "identityHash": "01092c4a11b1b353e7119241f7fd3e3c",
     "entities": [
       {
         "tableName": "movements",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `amountCents` INTEGER NOT NULL, `kind` TEXT NOT NULL, `status` TEXT NOT NULL, `categoryId` INTEGER, `merchant` TEXT, `note` TEXT, `method` TEXT NOT NULL, `account` TEXT, `source` TEXT NOT NULL, `occurredAt` INTEGER NOT NULL, `notificationKey` TEXT, `transferPairId` INTEGER)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `amountCents` INTEGER NOT NULL, `kind` TEXT NOT NULL, `status` TEXT NOT NULL, `categoryId` INTEGER, `merchant` TEXT, `note` TEXT, `method` TEXT NOT NULL, `account` TEXT, `source` TEXT NOT NULL, `occurredAt` INTEGER NOT NULL, `notificationKey` TEXT, `transferPairId` INTEGER, `direction` TEXT NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -79,6 +79,12 @@
             "fieldPath": "transferPairId",
             "columnName": "transferPairId",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "direction",
+            "columnName": "direction",
+            "affinity": "TEXT",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -410,7 +416,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '358e44541b8ddab7366656fa379bcdf4')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '01092c4a11b1b353e7119241f7fd3e3c')"
     ]
   }
 }

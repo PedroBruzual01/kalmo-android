@@ -20,6 +20,9 @@ interface MovementDao {
     @Update suspend fun update(m: MovementEntity)
     @Delete suspend fun delete(m: MovementEntity)
 
+    @Query("SELECT * FROM movements WHERE notificationKey = :key")
+    suspend fun byKey(key: String): MovementEntity?
+
     @Query("SELECT * FROM movements WHERE id = :id")
     suspend fun get(id: Long): MovementEntity?
 
