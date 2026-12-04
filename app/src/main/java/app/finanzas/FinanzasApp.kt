@@ -19,6 +19,7 @@ class FinanzasApp : Application() {
         appScope.launch {
             Seed.populate(container.db)
             container.reschedule()
+            container.rolloverIfNewCycle()
         }
     }
 }

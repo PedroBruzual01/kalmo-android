@@ -33,6 +33,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     REVIEW -> showReview(context, container)
                     WEEKLY -> showWeekly(context, container)
                 }
+                container.rolloverIfNewCycle()
                 container.reschedule()
             } finally {
                 pending.finish()

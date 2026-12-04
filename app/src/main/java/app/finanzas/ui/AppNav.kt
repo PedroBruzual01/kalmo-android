@@ -52,6 +52,10 @@ import app.finanzas.domain.Kind
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.entry.EntrySheet
 import app.finanzas.ui.home.HomeScreen
+import app.finanzas.ui.limits.LimitsScreen
+import app.finanzas.ui.settings.SettingsScreen
+import app.finanzas.ui.stats.StatsScreen
+import androidx.compose.foundation.layout.ColumnScope
 import app.finanzas.ui.movements.EditMovementSheet
 import app.finanzas.ui.movements.MovementsScreen
 import app.finanzas.ui.review.ReviewScreen
@@ -79,7 +83,11 @@ private val TABS = listOf(
 )
 
 @Composable
-fun AppRoot(request: OpenRequest?, extraRoutes: ExtraRoutes = ExtraRoutes()) {
+fun AppRoot(
+    request: OpenRequest?,
+    onExport: () -> Unit = {},
+    settingsExtra: @Composable ColumnScope.() -> Unit = {},
+) {
     val container = LocalContainer.current
     val nav = rememberNavController()
     val home by remember { container.homeState() }.collectAsState(initial = null)
@@ -114,26 +122,15 @@ fun AppRoot(request: OpenRequest?, extraRoutes: ExtraRoutes = ExtraRoutes()) {
             composable(Routes.REVIEW) {
                 ReviewScreen(home, categories, onBack = { nav.popBackStack() }, onEdit = openEdit, onAdd = { entryPrefix = it }, contentPadding = padding)
             }
-            composable(Routes.LIMITS) { extraRoutes.limits(padding) }
-            composable(Routes.STATS) { extraRoutes.stats(padding) }
-            composable(Routes.SETTINGS) { extraRoutes.settings(padding) { nav.popBackStack() } }
+            composable(Routes.LIMITS) { LimitsScreen(home, categoryList, padding) }
+            composable(Routes.STATS) { StatsScreen(categoryList, onExport, padding) }
+            composable(Routes.SETTINGS) { SettingsScreen(padding, onBack = { nav.popBackStack() }, extraSections = settingsExtra) }
         }
     }
 
     entryPrefix?.let { EntrySheet(it) { entryPrefix = null } }
     editing?.let { (id, kind) -> EditMovementSheet(id, categoryList, kind) { editing = null } }
 }
-
-/** Pantallas que se añaden en la Tarea 12 (Límites, Estadísticas, Ajustes). */
-data class ExtraRoutes(
-    val limits: @Composable (PaddingValues) -> Unit = { Placeholder(it) },
-    val stats: @Composable (PaddingValues) -> Unit = { Placeholder(it) },
-    val settings: @Composable (PaddingValues, () -> Unit) -> Unit = { p, _ -> Placeholder(p) },
-)
-
-@Composable
-private fun Placeholder(padding: PaddingValues) =
-    Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text("Próximamente", color = Calma.muted) }
 
 @Composable
 private fun BottomBar(route: String?, nav: NavHostController, onAdd: () -> Unit) {

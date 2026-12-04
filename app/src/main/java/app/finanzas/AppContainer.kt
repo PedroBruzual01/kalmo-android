@@ -14,8 +14,10 @@ import app.finanzas.data.MovementRepository
 import app.finanzas.data.Settings
 import app.finanzas.schedule.Scheduler
 import app.finanzas.schedule.nextStreak
+import app.finanzas.ui.stats.rolloverPiggies
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** Crea y comparte las piezas de la app (base de datos, repositorios, ajustes). */
 class AppContainer(val context: Context) {
@@ -42,6 +44,18 @@ class AppContainer(val context: Context) {
     suspend fun closeDay(today: LocalDate = LocalDate.now()) {
         val streak = nextStreak(settings.lastClosedDay.first(), today, settings.streakDays.first())
         settings.setStreak(streak, today)
+    }
+
+    /** Al empezar un ciclo nuevo, cada hucha aparta su parte. Se llama al abrir la app y en cada aviso diario. */
+    suspend fun rolloverIfNewCycle(today: LocalDate = LocalDate.now()) {
+        val start = cycle(today).start
+        val last = settings.lastCycleStart.first()
+        if (last == start) return
+        if (last != null && last.isBefore(start)) {
+            val cycles = ChronoUnit.MONTHS.between(last.withDayOfMonth(1), start.withDayOfMonth(1)).toInt().coerceAtLeast(1)
+            rolloverPiggies(db.piggyBanks().all(), cycles).forEach { db.piggyBanks().upsert(it) }
+        }
+        settings.setLastCycleStart(start)
     }
 
     suspend fun reschedule() =
