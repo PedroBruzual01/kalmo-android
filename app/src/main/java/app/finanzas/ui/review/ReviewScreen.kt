@@ -1,0 +1,115 @@
+package app.finanzas.ui.review
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.finanzas.budget.IncomeChoice
+import app.finanzas.data.CategoryEntity
+import app.finanzas.data.MovementEntity
+import app.finanzas.domain.Kind
+import app.finanzas.domain.formatEuros
+import app.finanzas.capture.accountLabel
+import app.finanzas.ui.change
+import app.finanzas.ui.components.CalmaCard
+import app.finanzas.ui.components.LocalContainer
+import app.finanzas.ui.components.PrimaryButton
+import app.finanzas.ui.components.ScreenTitle
+import app.finanzas.ui.components.SecondaryButton
+import app.finanzas.ui.components.SectionLabel
+import app.finanzas.ui.home.HomeState
+import app.finanzas.ui.theme.Calma
+import app.finanzas.ui.theme.Numbers
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+@Composable
+fun ReviewScreen(
+    state: HomeState?,
+    categories: Map<Long, CategoryEntity>,
+    onBack: () -> Unit,
+    onEdit: (MovementEntity, Kind?) -> Unit,
+    onAdd: (prefix: String) -> Unit,
+    contentPadding: PaddingValues,
+) {
+    val container = LocalContainer.current
+    val streak by container.settings.streakDays.collectAsState(initial = 0)
+    val pending = state?.pending.orEmpty()
+    val todayExpenses = state?.today.orEmpty().filter { it.kind == Kind.EXPENSE && it.status != app.finanzas.domain.Status.PENDING }
+
+    LazyColumn(
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = contentPadding.calculateTopPadding() + 8.dp, bottom = contentPadding.calculateBottomPadding() + 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver") } }
+        item {
+            ScreenTitle("Repaso de hoy", LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", app.finanzas.ui.components.Spanish)).replaceFirstChar { it.uppercase() })
+            Text(
+                "${todayExpenses.size} ${if (todayExpenses.size == 1) "gasto registrado" else "gastos registrados"} · ${formatEuros(todayExpenses.sumOf { it.amountCents })}",
+                style = MaterialTheme.typography.bodyMedium, color = Calma.muted,
+            )
+        }
+        if (pending.isNotEmpty()) item { SectionLabel("Por revisar (${pending.size})") }
+        items(pending, key = { it.id }) { m -> PendingItem(m, categories, onEdit) }
+        item {
+            SectionLabel("¿Algo que no haya visto?")
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton("Bizum enviado", { onAdd("bizum ") }, Modifier.weight(1f))
+                SecondaryButton("Efectivo", { onAdd("efectivo ") }, Modifier.weight(1f))
+            }
+        }
+        item {
+            Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton("No hay nada más · cerrar el día", { container.change { closeDay() }; onBack() }, Modifier.fillMaxWidth(), color = Calma.ink)
+                if (streak > 0) Text("$streak ${if (streak == 1) "día seguido" else "días seguidos"} con el día cerrado", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>, onEdit: (MovementEntity, Kind?) -> Unit) {
+    val container = LocalContainer.current
+    CalmaCard {
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(m.merchant ?: if (m.kind == Kind.INCOME) "Dinero recibido" else "Pago", style = MaterialTheme.typography.titleSmall)
+                Text(accountLabel(m.account), style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+            }
+            Text(formatEuros(m.amountCents), style = Numbers.merge(MaterialTheme.typography.titleMedium))
+        }
+        if (m.kind == Kind.INCOME) {
+            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton("Extra al ahorro", { container.change { movements.classifyIncome(m.id, IncomeChoice.EXTRA_TO_SAVINGS, null) } }, Modifier.weight(1f))
+                SecondaryButton("Devolución", { onEdit(m, Kind.REFUND) })
+                SecondaryButton("Ignorar", { container.change { movements.classifyIncome(m.id, IncomeChoice.IGNORE, null) } })
+            }
+        } else {
+            val cat = m.categoryId?.let { categories[it] }?.name ?: "Elegir categoría"
+            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton("$cat ✓", {
+                    if (m.categoryId == null) onEdit(m, null) else container.change { movements.confirm(m.id, null) }
+                }, Modifier.weight(1f))
+                SecondaryButton("Cambiar", { onEdit(m, null) })
+                SecondaryButton("No es gasto", { container.change { movements.discard(m.id) } })
+            }
+        }
+    }
+}

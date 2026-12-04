@@ -1,0 +1,74 @@
+package app.finanzas.ui.home
+
+import app.finanzas.budget.BudgetSummary
+import app.finanzas.budget.CycleRange
+import app.finanzas.budget.aggregate
+import app.finanzas.budget.currentCycle
+import app.finanzas.budget.limitProgress
+import app.finanzas.budget.spentByCategory
+import app.finanzas.budget.summarize
+import app.finanzas.data.CategoryEntity
+import app.finanzas.data.CategoryLimitEntity
+import app.finanzas.data.FixedExpenseEntity
+import app.finanzas.data.MovementEntity
+import app.finanzas.data.PiggyBankEntity
+import app.finanzas.data.SalaryEntity
+import app.finanzas.domain.Kind
+import app.finanzas.domain.Status
+import java.time.LocalDate
+import java.time.ZoneId
+
+data class HomeInputs(
+    val movements: List<MovementEntity>,
+    val salaries: List<SalaryEntity>,
+    val fixed: List<FixedExpenseEntity>,
+    val piggies: List<PiggyBankEntity>,
+    val limits: List<CategoryLimitEntity>,
+    val categories: List<CategoryEntity>,
+    val savingsCents: Long,
+    val salaryApproxCents: Long,
+    val today: LocalDate,
+    val zone: ZoneId = ZoneId.systemDefault(),
+)
+
+data class HomeState(
+    val summary: BudgetSummary,
+    val cycle: CycleRange,
+    val pending: List<MovementEntity>,
+    val today: List<MovementEntity>,
+    val warnings: List<String>,
+)
+
+fun MovementEntity.localDate(zone: ZoneId = ZoneId.systemDefault()): LocalDate = occurredAt.atZone(zone).toLocalDate()
+
+/** Todo lo que muestra la portada, calculado sin tocar Android (se prueba en HomeStateTest). */
+fun buildHomeState(i: HomeInputs): HomeState {
+    val cycle = currentCycle(i.today, i.salaries.map { it.date })
+    val inCycle = i.movements.filter { it.localDate(i.zone) in cycle }
+    var input = aggregate(
+        inCycle,
+        fixedCents = i.fixed.sumOf { it.amountCents },
+        piggyCents = i.piggies.sumOf { it.monthlyCents },
+        savingsCents = i.savingsCents,
+        today = i.today,
+        cycle = cycle,
+    )
+    // Hasta que llega la nómina, se usa el sueldo aproximado para que "te quedan" no salga negativo.
+    if (input.salaryCents == 0L) input = input.copy(salaryCents = i.salaryApproxCents)
+
+    val byCat = spentByCategory(inCycle)
+    val names = i.categories.associate { it.id to it.name }
+    val warnings = i.limits.mapNotNull { l ->
+        val spent = byCat[l.categoryId] ?: 0
+        val pct = if (l.limitCents > 0) (spent * 100 / l.limitCents).toInt() else 0
+        if (limitProgress(l.limitCents, spent) >= 0.8f) "${names[l.categoryId] ?: "Categoría"}: $pct % del límite del mes" else null
+    }
+    return HomeState(
+        summary = summarize(input),
+        cycle = cycle,
+        pending = i.movements.filter { it.status == Status.PENDING }.sortedByDescending { it.occurredAt },
+        today = i.movements.filter { it.localDate(i.zone) == i.today && it.status != Status.DISCARDED && it.kind != Kind.TRANSFER }
+            .sortedByDescending { it.occurredAt },
+        warnings = warnings,
+    )
+}

@@ -1,0 +1,52 @@
+package app.finanzas.ui
+
+import app.finanzas.AppContainer
+import app.finanzas.FinanzasApp
+import app.finanzas.data.CategoryEntity
+import app.finanzas.data.CategoryLimitEntity
+import app.finanzas.data.FixedExpenseEntity
+import app.finanzas.data.MovementEntity
+import app.finanzas.data.PiggyBankEntity
+import app.finanzas.data.SalaryEntity
+import app.finanzas.ui.home.HomeInputs
+import app.finanzas.ui.home.HomeState
+import app.finanzas.ui.home.buildHomeState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/**
+ * Estado de la portada, recalculado cada vez que cambia cualquier dato.
+ * shortcut: lee todos los movimientos y filtra en memoria; para un uso personal son pocos miles. Si crece mucho, filtrar por ciclo en SQL.
+ */
+@Suppress("UNCHECKED_CAST")
+fun AppContainer.homeState(): Flow<HomeState> = combine(
+    listOf(
+        db.movements().observeAll(), db.salaries().observeAll(), db.fixedExpenses().observeAll(),
+        db.piggyBanks().observeAll(), db.limits().observeAll(), db.categories().observeAll(),
+        settings.savingsMonthlyCents, settings.salaryApproxCents,
+    ),
+) { v ->
+    buildHomeState(
+        HomeInputs(
+            movements = v[0] as List<MovementEntity>,
+            salaries = v[1] as List<SalaryEntity>,
+            fixed = v[2] as List<FixedExpenseEntity>,
+            piggies = v[3] as List<PiggyBankEntity>,
+            limits = v[4] as List<CategoryLimitEntity>,
+            categories = v[5] as List<CategoryEntity>,
+            savingsCents = v[6] as Long,
+            salaryApproxCents = v[7] as Long,
+            today = LocalDate.now(),
+        ),
+    )
+}
+
+/** Lanza un cambio de datos fuera de la pantalla y revisa límites después. */
+fun AppContainer.change(block: suspend AppContainer.() -> Unit) {
+    (context.applicationContext as FinanzasApp).appScope.launch {
+        block()
+        afterChange()
+    }
+}

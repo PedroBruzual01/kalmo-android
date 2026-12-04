@@ -89,7 +89,7 @@ class PaymentNotifier(private val context: Context, private val db: AppDatabase)
             .setContentTitle("Has recibido ${formatEuros(m.amountCents)}")
             .setContentText("${m.merchant ?: accountLabel(m.account)} · ¿Qué es?")
             .setContentIntent(openAppIntent(context, m.id.toInt()) {
-                putExtra(Extras.OPEN, Extras.OPEN_INCOME); putExtra(Extras.MOVEMENT_ID, m.id)
+                putExtra(Extras.OPEN, Extras.OPEN_REVIEW)
             })
             .addAction(0, "Ingreso extra", ActionReceiver.intent(context, ActionReceiver.INCOME_EXTRA, m.id))
             .addAction(0, "Devolución", openAppIntent(context, -m.id.toInt()) {

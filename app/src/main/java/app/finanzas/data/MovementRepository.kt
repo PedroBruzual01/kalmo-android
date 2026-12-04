@@ -52,6 +52,15 @@ class MovementRepository(private val db: AppDatabase) {
         }
     }
 
+    /** Guarda una edición manual: queda confirmada y, si es un gasto con comercio, enseña su categoría. */
+    suspend fun saveEdit(m: MovementEntity) {
+        db.movements().update(m.copy(status = if (m.status == Status.DISCARDED) m.status else Status.CONFIRMED))
+        val key = m.merchant?.let(::normalizeMerchant)
+        if (m.kind == Kind.EXPENSE && !key.isNullOrEmpty() && m.categoryId != null) {
+            db.merchantRules().upsert(MerchantRuleEntity(key, m.categoryId))
+        }
+    }
+
     /** "No es un gasto": se conserva marcado como descartado para no volver a capturarlo. */
     suspend fun discard(id: Long) {
         val m = db.movements().get(id) ?: return
