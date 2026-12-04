@@ -5,6 +5,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.finanzas.domain.Account
 import app.finanzas.domain.Direction
+import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
 import app.finanzas.domain.Source
@@ -33,6 +34,8 @@ data class MovementEntity(
     val transferPairId: Long?,
     /** Necesario para los traspasos: el tipo (TRANSFER) no dice si el dinero salió o entró. */
     val direction: Direction = if (kind == Kind.INCOME || kind == Kind.REFUND) Direction.IN else Direction.OUT,
+    /** Solo para INCOME: nómina, extra al ahorro o extra usado este mes. */
+    val incomeType: IncomeType? = null,
 )
 
 @Entity(tableName = "categories")

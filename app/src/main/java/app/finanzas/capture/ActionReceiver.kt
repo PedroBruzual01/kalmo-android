@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
 import app.finanzas.FinanzasApp
+import app.finanzas.budget.IncomeChoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -21,6 +22,8 @@ class ActionReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     CONFIRM -> container.movements.confirm(id, null)
                     LATER -> Unit // sigue pendiente; aparecerá en el repaso
+                    INCOME_EXTRA -> container.movements.classifyIncome(id, IncomeChoice.EXTRA_TO_SAVINGS, null)
+                    INCOME_IGNORE -> container.movements.classifyIncome(id, IncomeChoice.IGNORE, null)
                 }
                 if (id > 0) NotificationManagerCompat.from(context).cancel(id.toInt())
             } finally {

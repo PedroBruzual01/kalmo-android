@@ -18,6 +18,9 @@ enum class Source { WALLET, REVOLUT, SABADELL, MANUAL }
 /** PENDING = capturado pero sin revisar; cuenta igualmente en "te quedan" porque el dinero ya salió. */
 enum class Status { PENDING, CONFIRMED, DISCARDED }
 
+/** Qué tipo de ingreso es. Los extras van al ahorro por defecto (EXTRA_SAVED) y no suman a "te quedan". */
+enum class IncomeType { SALARY, EXTRA_SAVED, EXTRA_USED }
+
 /** Resultado de interpretar una notificación de pago o de ingreso. */
 data class ParsedEvent(
     val source: Source,

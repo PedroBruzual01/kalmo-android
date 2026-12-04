@@ -1,0 +1,65 @@
+package app.finanzas.budget
+
+import app.finanzas.data.AppDatabase
+import app.finanzas.data.MovementEntity
+import app.finanzas.data.SalaryEntity
+import app.finanzas.domain.Account
+import app.finanzas.domain.Direction
+import app.finanzas.domain.IncomeType
+import app.finanzas.domain.Kind
+import app.finanzas.domain.Status
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.abs
+
+/** Lo que el usuario contesta al recibir dinero que no es la nómina. */
+enum class IncomeChoice { EXTRA_TO_SAVINGS, EXTRA_USE_THIS_MONTH, REFUND, IGNORE }
+
+private const val SALARY_TOLERANCE = 0.15
+
+/** La nómina llega a Revolut y se parece (±15 %) al sueldo aproximado configurado. */
+fun looksLikeSalary(account: Account?, direction: Direction, amountCents: Long, salaryApproxCents: Long): Boolean =
+    direction == Direction.IN && account == Account.REVOLUT && salaryApproxCents > 0 &&
+        abs(amountCents - salaryApproxCents) <= salaryApproxCents * SALARY_TOLERANCE
+
+/** Reduce los movimientos del ciclo a las cifras que necesita "te quedan". */
+fun aggregate(
+    movements: List<MovementEntity>,
+    fixedCents: Long,
+    piggyCents: Long,
+    savingsCents: Long,
+    today: LocalDate,
+    cycle: CycleRange,
+): BudgetInput {
+    val live = movements.filter { it.status != Status.DISCARDED }
+    fun sum(pred: (MovementEntity) -> Boolean) = live.filter(pred).sumOf { it.amountCents }
+    return BudgetInput(
+        salaryCents = sum { it.kind == Kind.INCOME && it.incomeType == IncomeType.SALARY },
+        extrasUsedCents = sum { it.kind == Kind.INCOME && it.incomeType == IncomeType.EXTRA_USED },
+        fixedCents = fixedCents,
+        piggyMonthlyCents = piggyCents,
+        savingsCents = savingsCents,
+        expensesCents = sum { it.kind == Kind.EXPENSE },
+        refundsCents = sum { it.kind == Kind.REFUND },
+        today = today,
+        cycle = cycle,
+    )
+}
+
+/** Gasto neto por categoría (gastos − devoluciones), nunca negativo. */
+fun spentByCategory(movements: List<MovementEntity>): Map<Long?, Long> =
+    movements.filter { it.status != Status.DISCARDED && (it.kind == Kind.EXPENSE || it.kind == Kind.REFUND) }
+        .groupBy { it.categoryId }
+        .mapValues { (_, ms) ->
+            ms.sumOf { if (it.kind == Kind.EXPENSE) it.amountCents else -it.amountCents }.coerceAtLeast(0)
+        }
+
+/** Reconoce la nómina sin preguntar; el resto de ingresos se le preguntan al usuario. */
+class IncomeClassifier(private val db: AppDatabase, private val salaryApproxCents: suspend () -> Long) {
+    suspend fun autoClassify(m: MovementEntity): Boolean {
+        if (!looksLikeSalary(m.account, m.direction, m.amountCents, salaryApproxCents())) return false
+        db.movements().update(m.copy(status = Status.CONFIRMED, incomeType = IncomeType.SALARY))
+        db.salaries().upsert(SalaryEntity(m.occurredAt.atZone(ZoneId.systemDefault()).toLocalDate(), m.amountCents))
+        return true
+    }
+}
