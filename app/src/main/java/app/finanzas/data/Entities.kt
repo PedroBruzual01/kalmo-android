@@ -1,0 +1,102 @@
+package app.finanzas.data
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import app.finanzas.domain.Account
+import app.finanzas.domain.Kind
+import app.finanzas.domain.Method
+import app.finanzas.domain.Source
+import app.finanzas.domain.Status
+import java.time.Instant
+import java.time.LocalDate
+
+/**
+ * Un movimiento de dinero. El importe siempre es positivo; `kind` dice si suma o resta.
+ * `notificationKey` es único: así una notificación repetida por Android nunca crea dos gastos.
+ */
+@Entity(tableName = "movements", indices = [Index(value = ["notificationKey"], unique = true), Index("occurredAt")])
+data class MovementEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val amountCents: Long,
+    val kind: Kind,
+    val status: Status,
+    val categoryId: Long?,
+    val merchant: String?,
+    val note: String?,
+    val method: Method,
+    val account: Account?,
+    val source: Source,
+    val occurredAt: Instant,
+    val notificationKey: String?,
+    val transferPairId: Long?,
+)
+
+@Entity(tableName = "categories")
+data class CategoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val iconKey: String,
+    val sortOrder: Int,
+    val archived: Boolean = false,
+)
+
+/** Lo último que el usuario confirmó para un comercio manda la próxima vez. */
+@Entity(tableName = "merchant_rules")
+data class MerchantRuleEntity(
+    @PrimaryKey val merchantKey: String,
+    val categoryId: Long,
+)
+
+@Entity(tableName = "fixed_expenses")
+data class FixedExpenseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val amountCents: Long,
+    val dayOfMonth: Int,
+    val matchKeyword: String,
+    val categoryId: Long?,
+)
+
+/** Hucha para gastos irregulares (p. ej. seguro semestral): aparta `monthlyCents` cada ciclo. */
+@Entity(tableName = "piggy_banks")
+data class PiggyBankEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val targetCents: Long,
+    val monthlyCents: Long,
+    val savedCents: Long,
+    val dueMonth: Int?,
+)
+
+@Entity(tableName = "category_limits")
+data class CategoryLimitEntity(
+    @PrimaryKey val categoryId: Long,
+    val limitCents: Long,
+)
+
+/** Cada nómina detectada abre un ciclo. */
+@Entity(tableName = "salaries")
+data class SalaryEntity(
+    @PrimaryKey val date: LocalDate,
+    val amountCents: Long,
+)
+
+/** Toda notificación de las apps vigiladas se guarda tal cual, se entienda o no. */
+@Entity(tableName = "raw_notifications", indices = [Index("postedAt")])
+data class RawNotificationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val pkg: String,
+    val title: String,
+    val text: String,
+    val postedAt: Instant,
+    val parsed: Boolean,
+)
+
+/** Recuerda qué avisos de límite (80 / 100 %) ya se enviaron en cada ciclo. */
+@Entity(tableName = "limit_alerts", primaryKeys = ["categoryId", "cycleStart", "threshold"])
+data class LimitAlertEntity(
+    val categoryId: Long,
+    val cycleStart: LocalDate,
+    val threshold: Int,
+)
