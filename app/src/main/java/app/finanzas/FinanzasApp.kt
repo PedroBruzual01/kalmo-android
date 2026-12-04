@@ -1,6 +1,7 @@
 package app.finanzas
 
 import android.app.Application
+import app.finanzas.backup.BackupWorker
 import app.finanzas.capture.Channels
 import app.finanzas.data.Seed
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +21,7 @@ class FinanzasApp : Application() {
             Seed.populate(container.db)
             container.reschedule()
             container.rolloverIfNewCycle()
+            BackupWorker.schedule(this@FinanzasApp)
         }
     }
 }

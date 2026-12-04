@@ -11,6 +11,8 @@ import app.finanzas.capture.Extras
 import app.finanzas.ui.AppRoot
 import app.finanzas.ui.OpenRequest
 import app.finanzas.ui.components.LocalContainer
+import app.finanzas.ui.settings.BackupSection
+import app.finanzas.ui.settings.rememberExcelExport
 import app.finanzas.ui.theme.CalmaTheme
 
 class MainActivity : ComponentActivity() {
@@ -24,7 +26,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             CalmaTheme {
                 CompositionLocalProvider(LocalContainer provides container) {
-                    AppRoot(request.value)
+                    val export = rememberExcelExport()
+                    AppRoot(request.value, onExport = export, settingsExtra = { BackupSection() })
                 }
             }
         }
