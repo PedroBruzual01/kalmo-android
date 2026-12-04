@@ -89,11 +89,35 @@ class IncomeTest {
     @Test
     fun autoClassifyMarksSalaryAndRecordsCycleStart() = runTest {
         val id = db.movements().insertIgnore(
-            movement(amountCents = 195000, kind = Kind.INCOME, status = Status.PENDING).copy(account = Account.REVOLUT),
+            movement(amountCents = 195000, kind = Kind.INCOME, status = Status.PENDING, at = java.time.Instant.parse("2026-11-28T09:00:00Z")).copy(account = Account.REVOLUT),
         )
         val handled = IncomeClassifier(db) { 200000 }.autoClassify(db.movements().get(id)!!)
         assertTrue(handled)
         assertEquals(IncomeType.SALARY, db.movements().get(id)!!.incomeType)
         assertEquals(1, db.salaries().all().size)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+class IncomeSecondSalaryTest {
+    @Test
+    fun salaryLikeIncomeOutsideTheSalaryWindowIsAsked() = runTest {
+        val db = testDb()
+        val id = db.movements().insertIgnore(
+            movement(amountCents = 195000, kind = Kind.INCOME, status = Status.PENDING, at = java.time.Instant.parse("2026-12-19T10:00:00Z")).copy(account = Account.REVOLUT),
+        )
+        assertFalse(IncomeClassifier(db) { 200000 }.autoClassify(db.movements().get(id)!!))
+        db.close()
+    }
+
+    @Test
+    fun secondSalaryLikeIncomeInSameCycleIsAsked() = runTest {
+        val db = testDb()
+        db.salaries().upsert(app.finanzas.data.SalaryEntity(LocalDate.of(2026, 11, 28), 195000))
+        val id = db.movements().insertIgnore(
+            movement(amountCents = 195000, kind = Kind.INCOME, status = Status.PENDING, at = java.time.Instant.parse("2026-11-30T10:00:00Z")).copy(account = Account.REVOLUT),
+        )
+        assertFalse(IncomeClassifier(db) { 200000 }.autoClassify(db.movements().get(id)!!))
+        db.close()
     }
 }

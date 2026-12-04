@@ -22,12 +22,15 @@ private const val EARLY_TOLERANCE_DAYS = 5L
 private const val MIN_DAYS_BETWEEN_SALARIES = 20L
 private const val MAX_SALARY_AGE_DAYS = 40L
 
+/** La nómina llega en torno al 27 (del 22 al 2 del mes siguiente). Fuera de esa ventana es otro ingreso, p. ej. una paga extra. */
+fun isSalaryDay(d: LocalDate): Boolean = d.dayOfMonth >= 22 || d.dayOfMonth <= 2
+
 fun currentCycle(today: LocalDate, salaryDates: List<LocalDate>): CycleRange {
     val fallback = if (today.dayOfMonth >= FALLBACK_DAY) today.withDayOfMonth(FALLBACK_DAY)
     else today.minusMonths(1).withDayOfMonth(FALLBACK_DAY)
 
     val accepted = mutableListOf<LocalDate>()
-    for (d in salaryDates.filter { !it.isAfter(today) }.sorted()) {
+    for (d in salaryDates.filter { !it.isAfter(today) && isSalaryDay(it) }.sorted()) {
         val last = accepted.lastOrNull()
         if (last == null || ChronoUnit.DAYS.between(last, d) >= MIN_DAYS_BETWEEN_SALARIES) accepted += d
     }

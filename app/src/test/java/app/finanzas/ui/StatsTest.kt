@@ -62,3 +62,12 @@ class StatsTest {
         assertEquals(15000L, rolloverPiggies(listOf(seguro), 0).single().savedCents)
     }
 }
+
+class CyclesElapsedTest {
+    private fun d(y: Int, m: Int, day: Int) = LocalDate.of(y, m, day)
+    @Test fun firstRunCreditsNothing() = assertEquals(0, app.finanzas.ui.stats.cyclesElapsed(null, d(2026, 12, 26)))
+    @Test fun sameCycleWhenSalaryMovesStartFrom27To29() = assertEquals(0, app.finanzas.ui.stats.cyclesElapsed(d(2026, 12, 26), d(2026, 12, 26)))
+    @Test fun nextCycle() = assertEquals(1, app.finanzas.ui.stats.cyclesElapsed(d(2026, 12, 26), d(2027, 1, 26)))
+    @Test fun phoneOffForThreeMonths() = assertEquals(3, app.finanzas.ui.stats.cyclesElapsed(d(2026, 12, 26), d(2027, 3, 26)))
+    @Test fun neverNegative() = assertEquals(0, app.finanzas.ui.stats.cyclesElapsed(d(2027, 1, 26), d(2026, 12, 26)))
+}

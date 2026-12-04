@@ -55,3 +55,25 @@ class CycleTest {
         currentCycle(d(2026, 12, 26), listOf(d(2026, 11, 27))),
     )
 }
+
+class CycleBonusTest {
+    private fun d(y: Int, m: Int, day: Int) = LocalDate.of(y, m, day)
+
+    @Test
+    fun christmasBonusMidMonthDoesNotRestartCycle() = assertEquals(
+        CycleRange(d(2026, 11, 28), d(2026, 12, 26)),
+        currentCycle(d(2026, 12, 20), listOf(d(2026, 11, 28), d(2026, 12, 19))),
+    )
+
+    @Test
+    fun realSalaryAfterBonusStillOpensNextCycle() = assertEquals(
+        d(2026, 12, 28),
+        currentCycle(d(2026, 12, 29), listOf(d(2026, 11, 28), d(2026, 12, 19), d(2026, 12, 28))).start,
+    )
+
+    @Test
+    fun salaryOnFirstOfMonthStillCounts() = assertEquals(
+        d(2027, 1, 1),
+        currentCycle(d(2027, 1, 5), listOf(d(2026, 11, 28), d(2027, 1, 1))).start,
+    )
+}

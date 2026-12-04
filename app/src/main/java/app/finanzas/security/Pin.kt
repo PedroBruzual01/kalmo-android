@@ -55,3 +55,10 @@ fun lockoutRemaining(failures: Int, lastFailureAt: Instant, now: Instant): Durat
 /** Al volver a la app tras 60 s o más en segundo plano, se pide el PIN otra vez. */
 fun shouldRelock(backgroundedAt: Instant?, now: Instant): Boolean =
     backgroundedAt == null || Duration.between(backgroundedAt, now) >= RELOCK_AFTER
+
+/**
+ * Al recrear la pantalla: girar el móvil no pide el PIN, pero si HyperOS cerró la app en segundo plano
+ * y han pasado 60 s o más, sí.
+ */
+fun restoreLocked(savedLocked: Boolean, savedAt: Instant?, now: Instant): Boolean =
+    savedLocked || shouldRelock(savedAt, now)

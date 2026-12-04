@@ -14,10 +14,12 @@ import app.finanzas.data.MovementRepository
 import app.finanzas.data.Settings
 import app.finanzas.schedule.Scheduler
 import app.finanzas.schedule.nextStreak
+import app.finanzas.ui.stats.cyclesElapsed
 import app.finanzas.ui.stats.rolloverPiggies
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Crea y comparte las piezas de la app (base de datos, repositorios, ajustes). */
 class AppContainer(val context: Context) {
@@ -46,16 +48,17 @@ class AppContainer(val context: Context) {
         settings.setStreak(streak, today)
     }
 
-    /** Al empezar un ciclo nuevo, cada hucha aparta su parte. Se llama al abrir la app y en cada aviso diario. */
-    suspend fun rolloverIfNewCycle(today: LocalDate = LocalDate.now()) {
-        val start = cycle(today).start
-        val last = settings.lastCycleStart.first()
-        if (last == start) return
-        if (last != null && last.isBefore(start)) {
-            val cycles = ChronoUnit.MONTHS.between(last.withDayOfMonth(1), start.withDayOfMonth(1)).toInt().coerceAtLeast(1)
-            rolloverPiggies(db.piggyBanks().all(), cycles).forEach { db.piggyBanks().upsert(it) }
-        }
-        settings.setLastCycleStart(start)
+    private val rolloverLock = Mutex()
+
+    /**
+     * Al empezar un ciclo nuevo, cada hucha aparta su parte. Se cuenta por el fin del ciclo (siempre el 26),
+     * así que si la nómina mueve el inicio del 27 al 29 no se aparta dos veces. Se llama al abrir la app y en cada aviso.
+     */
+    suspend fun rolloverIfNewCycle(today: LocalDate = LocalDate.now()) = rolloverLock.withLock {
+        val end = cycle(today).endInclusive
+        val cycles = cyclesElapsed(settings.lastCycleEnd.first(), end)
+        if (cycles > 0) rolloverPiggies(db.piggyBanks().all(), cycles).forEach { db.piggyBanks().upsert(it) }
+        settings.setLastCycleEnd(end)
     }
 
     suspend fun reschedule() =

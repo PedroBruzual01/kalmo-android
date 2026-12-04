@@ -52,3 +52,10 @@ fun rolloverPiggies(piggies: List<PiggyBankEntity>, newCycles: Int): List<PiggyB
         val added = p.savedCents + p.monthlyCents * newCycles
         p.copy(savedCents = if (p.targetCents > 0) minOf(p.targetCents, added) else added)
     }
+
+/** Ciclos nuevos desde el último reparto a las huchas, contados por el mes en que acaba cada ciclo. */
+fun cyclesElapsed(lastEnd: LocalDate?, currentEnd: LocalDate): Int {
+    if (lastEnd == null) return 0
+    val months = (currentEnd.year - lastEnd.year) * 12 + (currentEnd.monthValue - lastEnd.monthValue)
+    return months.coerceAtLeast(0)
+}

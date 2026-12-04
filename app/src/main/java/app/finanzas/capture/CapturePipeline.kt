@@ -10,7 +10,15 @@ import app.finanzas.domain.ParsedEvent
 import app.finanzas.domain.Status
 import app.finanzas.domain.keywordCategory
 import app.finanzas.domain.normalizeMerchant
+import java.time.Duration
 import java.time.Instant
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** La clave de Android del aviso, sin la parte que depende del texto (ver CaptureService). */
+fun noticeId(key: String): String = key.substringBefore('|')
+
+private val NOTICE_UPDATE_WINDOW: Duration = Duration.ofMinutes(30)
 
 typealias NotificationParser = (pkg: String, title: String, text: String, postedAt: Instant, key: String) -> ParsedEvent?
 
@@ -32,17 +40,33 @@ class CapturePipeline(
     /** Clasificación de ingresos (nómina, extra…) — la aporta la Tarea 7. Devuelve true si ya lo resolvió. */
     private val classifyIncome: suspend (MovementEntity) -> Boolean = { false },
 ) {
-    suspend fun onNotification(pkg: String, title: String, text: String, postedAt: Instant, key: String) {
+    // Wallet y el banco avisan casi a la vez: se procesan de uno en uno para que la fusión vea el anterior.
+    private val lock = Mutex()
+
+    suspend fun onNotification(pkg: String, title: String, text: String, postedAt: Instant, key: String): Unit = lock.withLock {
         val rawId = db.rawNotifications().insert(RawNotificationEntity(pkg = pkg, title = title, text = text, postedAt = postedAt, parsed = false))
-        val ev = parse(pkg, title, text, postedAt, key) ?: return
+        // Un texto que el intérprete no sabe leer no debe tumbar la captura: queda solo en bruto.
+        val ev = runCatching { parse(pkg, title, text, postedAt, key) }.getOrNull() ?: return@withLock
         db.rawNotifications().markParsed(rawId)
-        if (db.movements().byKey(key) != null) return
+        if (db.movements().byKey(key) != null) return@withLock
 
         val recent = db.movements().recentCapturedSince(postedAt.minus(TRANSFER_WINDOW))
+        val updated = recent.firstOrNull { isUpdateOf(it, ev) }
+        if (updated != null) {
+            if (ev.direction == Direction.OUT && updated.kind == Kind.EXPENSE) mergeDuplicate(updated, ev)
+            return@withLock
+        }
         when (ev.direction) {
             Direction.OUT -> onOutgoing(ev, recent)
             Direction.IN -> onIncoming(ev, recent)
         }
+    }
+
+    /** El banco reescribe el mismo aviso (misma clave de Android) al completar el pago o añadir el comercio. */
+    private fun isUpdateOf(m: MovementEntity, ev: ParsedEvent): Boolean {
+        val k = m.notificationKey ?: return false
+        return noticeId(k) == noticeId(ev.notificationKey) && m.amountCents == ev.amountCents && m.direction == ev.direction &&
+            Duration.between(m.occurredAt, ev.postedAt).abs() <= NOTICE_UPDATE_WINDOW
     }
 
     private suspend fun onOutgoing(ev: ParsedEvent, recent: List<MovementEntity>) {

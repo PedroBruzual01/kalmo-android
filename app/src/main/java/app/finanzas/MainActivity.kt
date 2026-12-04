@@ -17,6 +17,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.finanzas.capture.Extras
+import app.finanzas.security.restoreLocked
 import app.finanzas.security.shouldRelock
 import app.finanzas.ui.AppRoot
 import app.finanzas.ui.OpenRequest
@@ -48,7 +49,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Que la vista de apps recientes no muestre cifras.
         setRecentsScreenshotEnabled(false)
-        if (savedInstanceState == null) handle(intent) else locked.value = savedInstanceState.getBoolean("locked", true)
+        if (savedInstanceState == null) {
+            handle(intent)
+        } else {
+            val savedAt = savedInstanceState.getLong("savedAt", 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+            locked.value = restoreLocked(savedInstanceState.getBoolean("locked", true), savedAt, Instant.now())
+        }
         ProcessLifecycleOwner.get().lifecycle.addObserver(relockObserver)
         val container = (application as FinanzasApp).container
         setContent {
@@ -72,6 +78,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("locked", locked.value)
+        outState.putLong("savedAt", Instant.now().toEpochMilli())
     }
 
     override fun onDestroy() {

@@ -10,6 +10,7 @@ import app.finanzas.domain.Kind
 import app.finanzas.domain.Status
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 /** Lo que el usuario contesta al recibir dinero que no es la nómina. */
@@ -58,6 +59,10 @@ fun spentByCategory(movements: List<MovementEntity>): Map<Long?, Long> =
 class IncomeClassifier(private val db: AppDatabase, private val salaryApproxCents: suspend () -> Long) {
     suspend fun autoClassify(m: MovementEntity): Boolean {
         if (!looksLikeSalary(m.account, m.direction, m.amountCents, salaryApproxCents())) return false
+        val date = m.occurredAt.atZone(ZoneId.systemDefault()).toLocalDate()
+        // Fuera de la ventana de cobro, o con una nómina ya en este ciclo, se pregunta: puede ser una paga extra.
+        if (!isSalaryDay(date)) return false
+        if (db.salaries().all().any { !it.date.isAfter(date) && ChronoUnit.DAYS.between(it.date, date) < 20 }) return false
         db.movements().update(m.copy(status = Status.CONFIRMED, incomeType = IncomeType.SALARY))
         db.salaries().upsert(SalaryEntity(m.occurredAt.atZone(ZoneId.systemDefault()).toLocalDate(), m.amountCents))
         return true

@@ -30,7 +30,7 @@ class Settings(private val context: Context) {
         val streak = intPreferencesKey("streak_days")
         val lastClosed = longPreferencesKey("last_closed_day")
         val onboarded = intPreferencesKey("onboarded")
-        val lastCycleStart = longPreferencesKey("last_cycle_start")
+        val lastCycleEnd = longPreferencesKey("last_cycle_end")
     }
 
     private val data: Flow<Preferences> get() = context.store.data
@@ -48,7 +48,7 @@ class Settings(private val context: Context) {
     val streakDays: Flow<Int> = data.map { it[K.streak] ?: 0 }
     val lastClosedDay: Flow<LocalDate?> = data.map { p -> p[K.lastClosed]?.let(LocalDate::ofEpochDay) }
     val onboarded: Flow<Boolean> = data.map { (it[K.onboarded] ?: 0) == 1 }
-    val lastCycleStart: Flow<LocalDate?> = data.map { p -> p[K.lastCycleStart]?.let(LocalDate::ofEpochDay) }
+    val lastCycleEnd: Flow<LocalDate?> = data.map { p -> p[K.lastCycleEnd]?.let(LocalDate::ofEpochDay) }
 
     suspend fun setReminderTime(t: LocalTime) = context.store.edit { it[K.reminder] = t.hour * 60 + t.minute }
     suspend fun setWeeklySummary(day: DayOfWeek, t: LocalTime) = context.store.edit {
@@ -63,7 +63,7 @@ class Settings(private val context: Context) {
         it[K.streak] = days; it[K.lastClosed] = lastClosed.toEpochDay()
     }
     suspend fun setOnboarded() = context.store.edit { it[K.onboarded] = 1 }
-    suspend fun setLastCycleStart(d: LocalDate) = context.store.edit { it[K.lastCycleStart] = d.toEpochDay() }
+    suspend fun setLastCycleEnd(d: LocalDate) = context.store.edit { it[K.lastCycleEnd] = d.toEpochDay() }
 
     suspend fun lastClosedDayNow(): LocalDate? = lastClosedDay.first()
 

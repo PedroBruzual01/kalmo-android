@@ -19,7 +19,14 @@ import java.time.Instant
 class CaptureService : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) {
+    override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
+
+    /** Al (re)conectarse, procesa los avisos que siguen en el panel: los que llegaron mientras estaba desconectado. Repetidos no cuentan dos veces. */
+    override fun onListenerConnected() {
+        runCatching { activeNotifications }.getOrNull()?.forEach(::handle)
+    }
+
+    private fun handle(sbn: StatusBarNotification) {
         if (!isWatched(sbn.packageName)) return
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return

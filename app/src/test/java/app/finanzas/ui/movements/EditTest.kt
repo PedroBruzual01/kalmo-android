@@ -1,0 +1,46 @@
+package app.finanzas.ui.movements
+
+import app.finanzas.data.movement
+import app.finanzas.domain.Direction
+import app.finanzas.domain.IncomeType
+import app.finanzas.domain.Kind
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class EditTest {
+    @Test
+    fun savingATransferUnchangedKeepsItATransfer() {
+        val incoming = movement(amountCents = 30000, kind = Kind.TRANSFER).copy(direction = Direction.IN, transferPairId = 7)
+        val saved = editedMovement(incoming, Kind.TRANSFER, 30000, "Traspaso", "nota", null, useThisMonth = false)
+        assertEquals(Kind.TRANSFER, saved.kind)
+        assertEquals(Direction.IN, saved.direction)
+        assertEquals(7L, saved.transferPairId)
+        assertEquals("nota", saved.note)
+    }
+
+    @Test
+    fun turningATransferIntoAnExpenseUnpairsIt() {
+        val t = movement(amountCents = 30000, kind = Kind.TRANSFER).copy(transferPairId = 7)
+        val saved = editedMovement(t, Kind.EXPENSE, 30000, "Alquiler", null, 3, useThisMonth = false)
+        assertEquals(Kind.EXPENSE, saved.kind)
+        assertEquals(Direction.OUT, saved.direction)
+        assertEquals(null, saved.transferPairId)
+        assertEquals(3L, saved.categoryId)
+    }
+
+    @Test
+    fun expenseToIncomeGoesToSavingsUnlessUsedThisMonth() {
+        val e = movement(amountCents = 1500, kind = Kind.EXPENSE, categoryId = 2)
+        val saved = editedMovement(e, Kind.INCOME, 1500, "Venta", null, 2, useThisMonth = false)
+        assertEquals(Direction.IN, saved.direction)
+        assertEquals(IncomeType.EXTRA_SAVED, saved.incomeType)
+        assertEquals(null, saved.categoryId)
+        assertEquals(IncomeType.EXTRA_USED, editedMovement(e, Kind.INCOME, 1500, "Venta", null, null, useThisMonth = true).incomeType)
+    }
+
+    @Test
+    fun salaryStaysSalary() {
+        val s = movement(amountCents = 195000, kind = Kind.INCOME).copy(incomeType = IncomeType.SALARY)
+        assertEquals(IncomeType.SALARY, editedMovement(s, Kind.INCOME, 195000, "Nómina", null, null, useThisMonth = false).incomeType)
+    }
+}

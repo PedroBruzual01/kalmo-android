@@ -48,6 +48,7 @@ import app.finanzas.ui.components.iconFor
 import app.finanzas.ui.theme.Calma
 
 private val KINDS = listOf(Kind.EXPENSE to "Gasto", Kind.INCOME to "Ingreso", Kind.REFUND to "Devolución")
+private val KINDS_WITH_TRANSFER = KINDS + (Kind.TRANSFER to "Traspaso")
 
 /** Editar cualquier movimiento: importe, concepto, categoría, tipo, nota, o eliminarlo. */
 @Composable
@@ -60,7 +61,7 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
     var amount by remember(m.id) { mutableStateOf(formatEuros(m.amountCents).removeSuffix(" €")) }
     var name by remember(m.id) { mutableStateOf(m.merchant.orEmpty()) }
     var note by remember(m.id) { mutableStateOf(m.note.orEmpty()) }
-    var kind by remember(m.id) { mutableStateOf(presetKind ?: if (m.kind == Kind.TRANSFER) Kind.EXPENSE else m.kind) }
+    var kind by remember(m.id) { mutableStateOf(presetKind ?: m.kind) }
     var categoryId by remember(m.id) { mutableStateOf(m.categoryId) }
     var useThisMonth by remember(m.id) { mutableStateOf(m.incomeType == IncomeType.EXTRA_USED) }
     val cents = parseEuroAmount(amount)
@@ -74,9 +75,10 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
             if (m.kind == Kind.TRANSFER) {
                 Text("No cuenta como gasto ni como ingreso. Si no era un traspaso, cambia el tipo y guarda.", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
             }
+            val kinds = if (m.kind == Kind.TRANSFER) KINDS_WITH_TRANSFER else KINDS
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                KINDS.forEachIndexed { i, (k, label) ->
-                    SegmentedButton(selected = kind == k, onClick = { kind = k }, shape = SegmentedButtonDefaults.itemShape(i, KINDS.size)) { Text(label) }
+                kinds.forEachIndexed { i, (k, label) ->
+                    SegmentedButton(selected = kind == k, onClick = { kind = k }, shape = SegmentedButtonDefaults.itemShape(i, kinds.size)) { Text(label) }
                 }
             }
             OutlinedTextField(
@@ -84,7 +86,7 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
                 isError = cents == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(16.dp),
             )
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Concepto") }, singleLine = true, shape = RoundedCornerShape(16.dp))
-            if (kind != Kind.INCOME) {
+            if (kind == Kind.EXPENSE || kind == Kind.REFUND) {
                 SectionLabel("Categoría")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     categories.forEach { c ->
@@ -96,7 +98,7 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
                         )
                     }
                 }
-            } else {
+            } else if (kind == Kind.INCOME) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Usar este mes", style = MaterialTheme.typography.titleSmall)
@@ -107,18 +109,7 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
             }
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Nota (opcional)") }, shape = RoundedCornerShape(16.dp))
             PrimaryButton("Guardar", enabled = cents != null && cents > 0, modifier = Modifier.fillMaxWidth(), onClick = {
-                val updated = m.copy(
-                    amountCents = cents ?: m.amountCents, merchant = name.ifBlank { null }, note = note.ifBlank { null },
-                    kind = kind, categoryId = if (kind == Kind.INCOME) null else categoryId,
-                    incomeType = when {
-                        kind != Kind.INCOME -> null
-                        m.incomeType == IncomeType.SALARY -> IncomeType.SALARY
-                        useThisMonth -> IncomeType.EXTRA_USED
-                        else -> IncomeType.EXTRA_SAVED
-                    },
-                    transferPairId = if (kind == m.kind) m.transferPairId else null,
-                    direction = if (kind == Kind.EXPENSE) app.finanzas.domain.Direction.OUT else app.finanzas.domain.Direction.IN,
-                )
+                val updated = editedMovement(m, kind, cents ?: m.amountCents, name, note, categoryId, useThisMonth)
                 container.change { movements.saveEdit(updated) }
                 onDismiss()
             })

@@ -46,3 +46,11 @@ class PinTest {
         assertTrue(shouldRelock(null, t))
     }
 }
+
+class RestoreLockTest {
+    private val t = Instant.parse("2026-12-04T10:00:00Z")
+    @Test fun rotationKeepsUnlocked() = assertFalse(restoreLocked(false, t, t.plusSeconds(1)))
+    @Test fun processKilledInBackgroundLocks() = assertTrue(restoreLocked(false, t, t.plusSeconds(600)))
+    @Test fun lockedStaysLocked() = assertTrue(restoreLocked(true, t, t.plusSeconds(1)))
+    @Test fun noTimestampLocks() = assertTrue(restoreLocked(false, null, t))
+}
