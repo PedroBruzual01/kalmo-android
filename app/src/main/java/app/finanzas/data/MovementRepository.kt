@@ -1,10 +1,15 @@
 package app.finanzas.data
 
 import app.finanzas.budget.IncomeChoice
+import app.finanzas.domain.Account
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
+import app.finanzas.domain.Method
+import app.finanzas.domain.Source
 import app.finanzas.domain.Status
 import app.finanzas.domain.normalizeMerchant
+import app.finanzas.entry.EntryDraft
+import java.time.Instant
 
 /** Operaciones sobre movimientos que tienen reglas de negocio (aprender categorías, descartar…). */
 class MovementRepository(private val db: AppDatabase) {
@@ -29,6 +34,22 @@ class MovementRepository(private val db: AppDatabase) {
                 IncomeChoice.IGNORE -> m.copy(status = Status.DISCARDED)
             },
         )
+    }
+
+    /** Guarda lo escrito en el registro rápido. Un ingreso manual va al ahorro por defecto, como los extras. */
+    suspend fun addManual(drafts: List<EntryDraft>, kind: Kind, at: Instant = Instant.now()) {
+        for (d in drafts) {
+            val categoryId = if (kind == Kind.EXPENSE) db.categories().findByName(d.categoryName)?.id else null
+            db.movements().insertIgnore(
+                MovementEntity(
+                    amountCents = d.amountCents, kind = kind, status = Status.CONFIRMED, categoryId = categoryId,
+                    merchant = d.name, note = null, method = d.method,
+                    account = if (d.method == Method.CASH) Account.CASH else null,
+                    source = Source.MANUAL, occurredAt = at, notificationKey = null, transferPairId = null,
+                    incomeType = if (kind == Kind.INCOME) IncomeType.EXTRA_SAVED else null,
+                ),
+            )
+        }
     }
 
     /** "No es un gasto": se conserva marcado como descartado para no volver a capturarlo. */

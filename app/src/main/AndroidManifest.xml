@@ -34,5 +34,16 @@
         <receiver
             android:name=".capture.ActionReceiver"
             android:exported="false" />
+
+        <service
+            android:name=".entry.QuickTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="Añadir gasto"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
