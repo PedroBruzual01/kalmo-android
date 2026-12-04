@@ -36,6 +36,8 @@ data class MovementEntity(
     val direction: Direction = if (kind == Kind.INCOME || kind == Kind.REFUND) Direction.IN else Direction.OUT,
     /** Solo para INCOME: nómina, extra al ahorro o extra usado este mes. */
     val incomeType: IncomeType? = null,
+    /** Cargo reconocido de un gasto fijo: ya está descontado en "te quedan", no cuenta como gasto variable. */
+    val fixedId: Long? = null,
 )
 
 @Entity(tableName = "categories")

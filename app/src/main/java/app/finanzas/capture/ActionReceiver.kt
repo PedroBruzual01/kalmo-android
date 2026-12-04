@@ -26,6 +26,7 @@ class ActionReceiver : BroadcastReceiver() {
                     INCOME_IGNORE -> container.movements.classifyIncome(id, IncomeChoice.IGNORE, null)
                 }
                 if (id > 0) NotificationManagerCompat.from(context).cancel(id.toInt())
+                container.afterChange()
             } finally {
                 pending.finish()
             }

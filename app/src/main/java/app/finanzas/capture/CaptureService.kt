@@ -31,7 +31,11 @@ class CaptureService : NotificationListenerService() {
         // para que una repetición idéntica no cuente dos veces y un pago nuevo bajo la misma clave sí cuente.
         val key = "${sbn.key}|${(title + text).hashCode()}"
         val pipeline = (applicationContext as FinanzasApp).container.capture
-        scope.launch { pipeline.onNotification(sbn.packageName, title, text, Instant.ofEpochMilli(sbn.postTime), key) }
+        val container = (applicationContext as FinanzasApp).container
+        scope.launch {
+            pipeline.onNotification(sbn.packageName, title, text, Instant.ofEpochMilli(sbn.postTime), key)
+            container.afterChange()
+        }
     }
 
     /** HyperOS puede desconectar el servicio; se pide volver a conectarlo. */

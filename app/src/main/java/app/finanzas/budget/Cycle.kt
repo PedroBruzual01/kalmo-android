@@ -1,11 +1,17 @@
 package app.finanzas.budget
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** El "mes" del usuario: empieza al cobrar la nómina (entre el 27 y el 30) y termina el 26 siguiente. */
 data class CycleRange(val start: LocalDate, val endInclusive: LocalDate) {
     operator fun contains(d: LocalDate) = !d.isBefore(start) && !d.isAfter(endInclusive)
+
+    /** [inicio, fin) en instantes, para consultar la base de datos. */
+    fun instants(zone: ZoneId = ZoneId.systemDefault()): Pair<Instant, Instant> =
+        start.atStartOfDay(zone).toInstant() to endInclusive.plusDays(1).atStartOfDay(zone).toInstant()
 }
 
 private const val FALLBACK_DAY = 27

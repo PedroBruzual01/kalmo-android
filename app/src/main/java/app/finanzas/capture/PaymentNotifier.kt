@@ -104,3 +104,20 @@ class PaymentNotifier(private val context: Context, private val db: AppDatabase)
 
     override fun cancel(movementId: Long) = NotificationManagerCompat.from(context).cancel(movementId.toInt())
 }
+
+/** "Comer fuera al 80 %": se envía una vez por umbral y ciclo (ver budget/LimitAlerts). */
+fun notifyLimit(context: Context, categoryName: String, threshold: Int, spentCents: Long, limitCents: Long, categoryId: Long) {
+    if (!canNotify(context)) return
+    val left = (limitCents - spentCents).coerceAtLeast(0)
+    val text = if (threshold >= 100) "Has superado el límite de ${formatEuros(limitCents, decimals = false)}."
+    else "Te quedan ${formatEuros(left, decimals = false)} en esta categoría."
+    val n = NotificationCompat.Builder(context, Channels.ALERTS)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle("$categoryName al $threshold %")
+        .setContentText(text)
+        .setContentIntent(openAppIntent(context, 900_000 + categoryId.toInt()))
+        .setAutoCancel(true)
+        .build()
+    @Suppress("MissingPermission")
+    NotificationManagerCompat.from(context).notify(1_000_000 + categoryId.toInt() * 10 + threshold / 100, n)
+}

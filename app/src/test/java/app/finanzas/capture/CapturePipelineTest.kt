@@ -147,3 +147,20 @@ class CapturePipelineTest {
         assertEquals(1, notifier.incomes.size)
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class CapturePipelineFixedTest {
+    @Test
+    fun knownFixedChargeIsLinkedConfirmedAndNotNotified() = runTest {
+        val db = testDb()
+        Seed.populate(db)
+        val gymId = db.fixedExpenses().upsert(app.finanzas.data.FixedExpenseEntity(name = "Gimnasio", amountCents = 3990, dayOfMonth = 5, matchKeyword = "gimnasio", categoryId = null))
+        val notifier = RecordingNotifier()
+        CapturePipeline(db, notifier, ::fakeParse).onNotification("sab", "t", "OUT;SABADELL;SABADELL;3990;GIMNASIO XYZ;0", Instant.parse("2026-12-05T08:00:00Z"), "g1")
+        val m = db.movements().all().single()
+        assertEquals(gymId, m.fixedId)
+        assertEquals(Status.CONFIRMED, m.status)
+        assertTrue(notifier.payments.isEmpty())
+        db.close()
+    }
+}

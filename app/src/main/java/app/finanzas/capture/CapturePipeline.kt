@@ -1,5 +1,6 @@
 package app.finanzas.capture
 
+import app.finanzas.budget.matchesFixed
 import app.finanzas.data.AppDatabase
 import app.finanzas.data.MovementEntity
 import app.finanzas.data.RawNotificationEntity
@@ -53,6 +54,12 @@ class CapturePipeline(
         if (ev.looksLikeTransfer) {
             // Esperamos la entrada en la otra cuenta; mientras, no es un gasto ni se avisa.
             db.movements().insertIgnore(ev.toEntity(Kind.TRANSFER, Status.CONFIRMED, categoryId = null))
+            return
+        }
+        val fixed = db.fixedExpenses().all().firstOrNull { matchesFixed(it, ev.merchant, ev.amountCents) }
+        if (fixed != null) {
+            // Ya descontado como fijo: se registra para marcarlo pagado, sin molestar al usuario.
+            db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.CONFIRMED, fixed.categoryId).copy(fixedId = fixed.id))
             return
         }
         val categoryId = categoryFor(ev.merchant)

@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "b4d5dc656858891f3687ec76bc503df4",
+    "identityHash": "5f9224a4457f4df06baeb330846cf78f",
     "entities": [
       {
         "tableName": "movements",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `amountCents` INTEGER NOT NULL, `kind` TEXT NOT NULL, `status` TEXT NOT NULL, `categoryId` INTEGER, `merchant` TEXT, `note` TEXT, `method` TEXT NOT NULL, `account` TEXT, `source` TEXT NOT NULL, `occurredAt` INTEGER NOT NULL, `notificationKey` TEXT, `transferPairId` INTEGER, `direction` TEXT NOT NULL, `incomeType` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `amountCents` INTEGER NOT NULL, `kind` TEXT NOT NULL, `status` TEXT NOT NULL, `categoryId` INTEGER, `merchant` TEXT, `note` TEXT, `method` TEXT NOT NULL, `account` TEXT, `source` TEXT NOT NULL, `occurredAt` INTEGER NOT NULL, `notificationKey` TEXT, `transferPairId` INTEGER, `direction` TEXT NOT NULL, `incomeType` TEXT, `fixedId` INTEGER)",
         "fields": [
           {
             "fieldPath": "id",
@@ -90,6 +90,11 @@
             "fieldPath": "incomeType",
             "columnName": "incomeType",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fixedId",
+            "columnName": "fixedId",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -421,7 +426,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b4d5dc656858891f3687ec76bc503df4')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5f9224a4457f4df06baeb330846cf78f')"
     ]
   }
 }
