@@ -16,6 +16,9 @@ class FinanzasApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Channels.create(this)
-        appScope.launch { Seed.populate(container.db) }
+        appScope.launch {
+            Seed.populate(container.db)
+            container.reschedule()
+        }
     }
 }

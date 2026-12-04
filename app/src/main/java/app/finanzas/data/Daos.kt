@@ -32,6 +32,9 @@ interface MovementDao {
     @Query("SELECT * FROM movements WHERE occurredAt >= :start AND occurredAt < :end AND status != 'DISCARDED' ORDER BY occurredAt DESC")
     suspend fun range(start: Instant, end: Instant): List<MovementEntity>
 
+    @Query("SELECT COUNT(*) FROM movements WHERE status = 'PENDING'")
+    suspend fun pendingCount(): Int
+
     @Query("SELECT * FROM movements WHERE status = 'PENDING' ORDER BY occurredAt DESC")
     fun observePending(): Flow<List<MovementEntity>>
 

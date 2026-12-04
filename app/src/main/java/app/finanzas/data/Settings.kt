@@ -62,5 +62,7 @@ class Settings(private val context: Context) {
     }
     suspend fun setOnboarded() = context.store.edit { it[K.onboarded] = 1 }
 
+    suspend fun lastClosedDayNow(): LocalDate? = lastClosedDay.first()
+
     suspend fun snapshotSalary() = salaryApproxCents.first()
 }

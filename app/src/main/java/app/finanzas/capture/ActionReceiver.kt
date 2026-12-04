@@ -24,6 +24,10 @@ class ActionReceiver : BroadcastReceiver() {
                     LATER -> Unit // sigue pendiente; aparecerá en el repaso
                     INCOME_EXTRA -> container.movements.classifyIncome(id, IncomeChoice.EXTRA_TO_SAVINGS, null)
                     INCOME_IGNORE -> container.movements.classifyIncome(id, IncomeChoice.IGNORE, null)
+                    CLOSE_DAY -> {
+                        container.closeDay()
+                        NotificationManagerCompat.from(context).cancel(REVIEW_NOTIFICATION_ID)
+                    }
                 }
                 if (id > 0) NotificationManagerCompat.from(context).cancel(id.toInt())
                 container.afterChange()

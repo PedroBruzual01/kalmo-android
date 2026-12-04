@@ -12,6 +12,8 @@ import app.finanzas.capture.notifyLimit
 import app.finanzas.data.AppDatabase
 import app.finanzas.data.MovementRepository
 import app.finanzas.data.Settings
+import app.finanzas.schedule.Scheduler
+import app.finanzas.schedule.nextStreak
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
@@ -35,4 +37,13 @@ class AppContainer(val context: Context) {
 
     /** Llamar tras cualquier cambio de movimientos: revisa límites del ciclo actual. */
     suspend fun afterChange() = limitAlerts.evaluate(cycle())
+
+    /** "No hay nada más": cierra el día y actualiza la racha. */
+    suspend fun closeDay(today: LocalDate = LocalDate.now()) {
+        val streak = nextStreak(settings.lastClosedDay.first(), today, settings.streakDays.first())
+        settings.setStreak(streak, today)
+    }
+
+    suspend fun reschedule() =
+        Scheduler(context).schedule(settings.reminderTime.first(), settings.weeklySummary.first())
 }
