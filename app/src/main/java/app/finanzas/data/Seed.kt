@@ -14,6 +14,9 @@ object Seed {
         "Salud y deporte" to "FitnessCenter",
         "Suscripciones" to "Subscriptions",
         "Regalos" to "CardGiftcard",
+        "Ropa" to "Checkroom",
+        "Mascotas" to "Pets",
+        "Viajes" to "Flight",
         "Otros" to "MoreHoriz",
     ).mapIndexed { i, (name, icon) -> CategoryEntity(name = name, iconKey = icon, sortOrder = i) }
 

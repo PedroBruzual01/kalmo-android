@@ -19,7 +19,7 @@ class KeywordsTest {
         assertEquals("Transporte", keywordCategory("Ballenoil"))
         assertEquals("Transporte", keywordCategory("BALLENOIL CIUDAD CALLE MAYOR"))
         assertEquals("Compras", keywordCategory("La Perla Bisuteria"))
-        assertEquals("Compras", keywordCategory("Textil Marina Lencería y Hogar"))
+        assertEquals("Ropa", keywordCategory("Textil Marina Lencería y Hogar"))
         assertEquals("Comer fuera", keywordCategory("El Horno Pan y Café"))
     }
 
@@ -29,8 +29,11 @@ class KeywordsTest {
             "Supermercado" to listOf("MERCADONA 1234", "Lidl", "DIA %", "Consum", "Masymas", "Hipercor", "Supercor", "Ahorramas", "BonArea", "Panaderia Paco", "Fruteria Lola", "Carniceria"),
             "Comer fuera" to listOf("Glovo", "Just Eat", "Uber Eats", "Burger King", "100 Montaditos", "Cerveceria El Puerto", "Heladeria", "Foster's Hollywood", "Domino's Pizza", "Granier", "Taperia"),
             "Transporte" to listOf("Plenoil", "PETROPRIX", "Shell", "BP OIL", "Gasolinera Low Cost", "Estacion de servicio", "ALSA", "Cabify", "BlaBlaCar", "Renfe", "ITV", "Taller Martinez", "Lavado coche"),
-            "Ocio" to listOf("Cinesa", "Yelmo Cines", "Ticketmaster", "Nintendo", "Booking.com", "Airbnb", "Hotel Sol"),
-            "Compras" to listOf("MEDIA MARKT", "AMZN Mktp ES", "El Corte Ingles", "Druni", "Primor", "Joyeria Luna", "Zapateria", "Pull&Bear", "Bershka", "Mango", "Fnac", "PcComponentes", "Tiger"),
+            "Ocio" to listOf("Cinesa", "Yelmo Cines", "Ticketmaster", "Nintendo"),
+            "Viajes" to listOf("Booking.com", "Airbnb", "Hotel Sol", "Ryanair", "VUELING AIRLINES", "Iberia", "easyJet", "AENA Aeropuerto", "Europcar", "Goldcar", "Hostal Pepa"),
+            "Mascotas" to listOf("Kiwoko", "Tiendanimal", "Clinica Veterinaria Sur", "Zooplus", "Piensos Garcia"),
+            "Ropa" to listOf("Zara", "Primark", "Zapateria", "Pull&Bear", "Bershka", "Mango", "Stradivarius", "Kiabi", "H&M", "Shein", "Lenceria Ana"),
+            "Compras" to listOf("MEDIA MARKT", "AMZN Mktp ES", "El Corte Ingles", "Druni", "Primor", "Joyeria Luna", "Fnac", "PcComponentes", "Tiger", "Decathlon"),
             "Salud y deporte" to listOf("Basic-Fit", "McFit", "Altafit", "Farmacia Lda. Garcia", "Clinica dental", "Optica", "Peluqueria", "Barberia"),
             "Suscripciones" to listOf("Google Play", "APPLE.COM/BILL", "Amazon Prime", "Audible"),
             "Hogar" to listOf("IKEA", "Leroy Merlin", "Bricomart", "Movistar", "Vodafone", "Digi Mobil", "Pepephone", "Lavanderia", "Ferreteria"),

@@ -131,7 +131,8 @@ class CapturePipeline(
     private suspend fun categoryFor(merchant: String?): Long? {
         if (merchant == null) return db.categories().findByName("Otros")?.id
         db.merchantRules().find(normalizeMerchant(merchant))?.let { return it.categoryId }
-        return db.categories().findByName(keywordCategory(merchant))?.id
+        // Si el usuario renombró o archivó la categoría sugerida, mejor "Otros" que sin categoría.
+        return (db.categories().findByName(keywordCategory(merchant)) ?: db.categories().findByName("Otros"))?.id
     }
 }
 

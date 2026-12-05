@@ -18,15 +18,25 @@ private val KEYWORDS: List<Pair<String, Regex>> = listOf(
         "\\bpan\\b|supermerc|\\bsuper\\b|supercor|hipercor|mercadona|lidl|aldi|carrefour|\\bdia\\b|eroski|alcampo|consum|masymas|ahorramas|bonarea|" +
             "caprabo|bon preu|hiperdino|gadis|froiz|family cash|\\bspar\\b|panaderia|fruteria|fruta|carniceria|pescaderia|charcuteria|leche|alimentacion",
     ),
+    // Antes que Salud ("clínica veterinaria") y que Ocio ("hotel").
+    "Mascotas" to Regex("mascota|veterinari|kiwoko|tiendanimal|zooplus|pienso|\\bperro|\\bgato"),
+    "Viajes" to Regex(
+        "booking|airbnb|hotel|hostal|ryanair|vueling|\\biberia\\b|easyjet|aeropuerto|\\baena\\b|europcar|goldcar|\\bsixt\\b|hertz|\\bavis\\b|" +
+            "rent ?a ?car|edreams|\\bviaje|camping",
+    ),
     "Transporte" to Regex(
         "gasolin|ballenoil|plenoil|petroprix|\\bshell\\b|\\bbp\\b|repsol|cepsa|galp|\\besso\\b|petronor|estacion de servicio|parking|aparcamiento|" +
             "\\bbus\\b|autobus|\\bmetro\\b|taxi|\\buber\\b|cabify|\\bbolt\\b|blablacar|\\btren\\b|renfe|ouigo|iryo|\\balsa\\b|peaje|autopista|\\bitv\\b|" +
             "taller|neumatic|\\blavado\\b|autolavado|recambio",
     ),
-    "Ocio" to Regex("cine|cinesa|yelmo|copas|concierto|entradas|ticketmaster|juego|teatro|museo|steam|playstation|nintendo|xbox|booking|airbnb|hotel|hostal|bolera|karaoke|discoteca"),
+    "Ocio" to Regex("cine|cinesa|yelmo|copas|concierto|entradas|ticketmaster|juego|teatro|museo|steam|playstation|nintendo|xbox|bolera|karaoke|discoteca"),
+    "Ropa" to Regex(
+        "ropa|\\bzara\\b|zapat|calzado|primark|shein|lenceria|pull ?(&|and) ?bear|bershka|stradivarius|\\bmango\\b|\\bh ?& ?m\\b|kiabi|\\bmoda\\b|" +
+            "massimo dutti|oysho|lefties|springfield|cortefiel|textil|boutique",
+    ),
     "Compras" to Regex(
-        "ropa|zara|amazon|amzn|zapat|calzado|primark|decathlon|media ?markt|aliexpress|shein|corte ingles|druni|primor|perfumeria|joyeria|bisuteria|" +
-            "lenceria|pull ?(&|and) ?bear|bershka|stradivarius|\\bmango\\b|\\bh ?& ?m\\b|kiabi|fnac|pccomponentes|\\btiger\\b|\\bmoda\\b|libreria|papeleria",
+        "amazon|amzn|decathlon|media ?markt|aliexpress|corte ingles|druni|primor|perfumeria|joyeria|bisuteria|fnac|pccomponentes|\\btiger\\b|" +
+            "libreria|papeleria",
     ),
     "Regalos" to Regex("regalo|floristeria|\\bflores\\b"),
     "Salud y deporte" to Regex(
