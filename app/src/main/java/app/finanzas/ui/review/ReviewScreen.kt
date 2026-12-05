@@ -87,11 +87,13 @@ fun ReviewScreen(
 @Composable
 private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>, onEdit: (MovementEntity, Kind?) -> Unit) {
     val container = LocalContainer.current
+    val accounts by container.db.accounts().observeAll().collectAsState(initial = emptyList())
     CalmaCard {
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(m.merchant ?: if (m.kind == Kind.INCOME) "Dinero recibido" else "Pago", style = MaterialTheme.typography.titleSmall)
-                Text(accountLabel(m.account), style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+                Text(accountLabel(m.account, accounts), style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+                if (m.approximate) Text("Leído por aproximación · revisa importe y sentido", style = MaterialTheme.typography.bodySmall, color = Calma.warnText)
             }
             Text(formatEuros(m.amountCents), style = Numbers.merge(MaterialTheme.typography.titleMedium))
         }

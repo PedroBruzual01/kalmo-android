@@ -10,6 +10,7 @@ import app.finanzas.domain.ParsedEvent
 import app.finanzas.domain.Status
 import app.finanzas.domain.keywordCategory
 import app.finanzas.domain.normalizeMerchant
+import app.finanzas.domain.stripAccents
 import app.finanzas.domain.Source
 import java.time.Instant
 import kotlinx.coroutines.sync.Mutex
@@ -44,8 +45,12 @@ class CapturePipeline(
     suspend fun onNotification(pkg: String, title: String, text: String, postedAt: Instant, key: String): Unit = lock.withLock {
         val notice = noticeId(key)
         val rawId = db.rawNotifications().insert(RawNotificationEntity(pkg = pkg, title = title, text = text, postedAt = postedAt, parsed = false, noticeId = notice))
+        val bank = db.accounts().byPkg(pkg)
         // Un texto que el intérprete no sabe leer no debe tumbar la captura: queda solo en bruto.
-        val ev = runCatching { parse(pkg, title, text, postedAt, key) }.getOrNull() ?: return@withLock
+        val parsed = runCatching {
+            parse(pkg, title, text, postedAt, key) ?: bank?.let { GenericParser.parse(title, text, postedAt, key) }
+        }.getOrNull() ?: return@withLock
+        val ev = parsed.copy(account = parsed.account ?: bank?.key ?: accountFromHint(parsed.accountHint))
         // Wallet tiene un aviso por pago y lo republica o renombra más tarde: si ya se entendió, es el mismo pago.
         // Revolut no: reutiliza el mismo aviso de Android para pagos distintos.
         val seen = ev.source == Source.WALLET && db.rawNotifications().parsedCount(notice) > 0
@@ -100,14 +105,26 @@ class CapturePipeline(
     }
 
     private suspend fun mergeDuplicate(existing: MovementEntity, ev: ParsedEvent) {
-        val best = preferred(existing.asEvent(), ev)
-        if (best === ev || existing.merchant == null && ev.merchant != null) {
-            val merchant = ev.merchant ?: existing.merchant
-            val category = if (existing.status == Status.PENDING) categoryFor(merchant) else existing.categoryId
-            db.movements().update(existing.copy(merchant = merchant, categoryId = category, account = existing.account ?: ev.account))
-        } else if (existing.account == null && ev.account != null) {
-            db.movements().update(existing.copy(account = ev.account))
-        }
+        val takeEv = preferred(existing.asEvent(), ev) === ev || existing.merchant == null && ev.merchant != null
+        val merchant = if (takeEv) ev.merchant ?: existing.merchant else existing.merchant
+        val updated = existing.copy(
+            merchant = merchant,
+            categoryId = if (takeEv && existing.status == Status.PENDING) categoryFor(merchant) else existing.categoryId,
+            account = existing.account ?: ev.account,
+            // Si un lector exacto confirma el pago, deja de ser aproximado.
+            approximate = existing.approximate && ev.approximate,
+        )
+        if (updated != existing) db.movements().update(updated)
+    }
+
+    /** "Revolut Visa ••4242" → la cuenta llamada "Revolut". La de nombre más largo gana ("Revolut Ahorro" antes que "Revolut"). */
+    private suspend fun accountFromHint(hint: String?): String? {
+        if (hint.isNullOrBlank()) return null
+        val h = stripAccents(hint.lowercase())
+        // Palabra completa: una cuenta "ING" no debe casar con "Banking".
+        return db.accounts().all()
+            .filter { Regex("""\b${Regex.escape(stripAccents(it.name.lowercase().trim()))}\b""").containsMatchIn(h) }
+            .maxByOrNull { it.name.length }?.key
     }
 
     /** Primero lo aprendido para ese comercio; si no, la pista por palabras clave. */
@@ -121,12 +138,12 @@ class CapturePipeline(
 private fun MovementEntity.asEvent() = ParsedEvent(
     source = source, account = account, direction = direction, amountCents = amountCents,
     merchant = merchant, method = method, looksLikeTransfer = kind == Kind.TRANSFER,
-    postedAt = occurredAt, notificationKey = notificationKey ?: "",
+    postedAt = occurredAt, notificationKey = notificationKey ?: "", approximate = approximate,
 )
 
 private fun ParsedEvent.toEntity(kind: Kind, status: Status, categoryId: Long?) = MovementEntity(
     amountCents = amountCents, kind = kind, status = status, categoryId = categoryId,
     merchant = merchant, note = null,
     method = method, account = account, source = source, occurredAt = postedAt,
-    notificationKey = notificationKey, transferPairId = null, direction = direction,
+    notificationKey = notificationKey, transferPairId = null, direction = direction, approximate = approximate,
 )

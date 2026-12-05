@@ -23,7 +23,7 @@ import java.time.LocalDate
 @RunWith(RobolectricTestRunner::class)
 class IncomeTest {
     private lateinit var db: AppDatabase
-    @Before fun setUp() { db = testDb() }
+    @Before fun setUp() = kotlinx.coroutines.runBlocking { db = testDb(); db.accounts().insertAll(app.finanzas.data.Seed.accounts()) }
     @After fun tearDown() { db.close() }
 
     @Test
@@ -102,7 +102,7 @@ class IncomeTest {
 class IncomeSecondSalaryTest {
     @Test
     fun salaryLikeIncomeOutsideTheSalaryWindowIsAsked() = runTest {
-        val db = testDb()
+        val db = testDb(); db.accounts().insertAll(app.finanzas.data.Seed.accounts())
         val id = db.movements().insertIgnore(
             movement(amountCents = 195000, kind = Kind.INCOME, status = Status.PENDING, at = java.time.Instant.parse("2026-12-19T10:00:00Z")).copy(account = Account.REVOLUT),
         )
@@ -112,7 +112,7 @@ class IncomeSecondSalaryTest {
 
     @Test
     fun secondSalaryLikeIncomeInSameCycleIsAsked() = runTest {
-        val db = testDb()
+        val db = testDb(); db.accounts().insertAll(app.finanzas.data.Seed.accounts())
         db.salaries().upsert(app.finanzas.data.SalaryEntity(LocalDate.of(2026, 11, 28), 195000))
         val id = db.movements().insertIgnore(
             movement(amountCents = 195000, kind = Kind.INCOME, status = Status.PENDING, at = java.time.Instant.parse("2026-11-30T10:00:00Z")).copy(account = Account.REVOLUT),

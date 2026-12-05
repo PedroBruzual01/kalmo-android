@@ -1,6 +1,5 @@
 package app.finanzas.capture
 
-import app.finanzas.domain.Account
 import app.finanzas.domain.Direction
 import app.finanzas.domain.Method
 import app.finanzas.domain.Source
@@ -18,7 +17,8 @@ class ParsersTest {
     fun walletCardPayment() {
         val ev = parse(WALLET, "EL HORNO CC CENTRO", "6,80 € con Revolut Visa ••4242")!!
         assertEquals(Source.WALLET, ev.source)
-        assertEquals(Account.REVOLUT, ev.account)
+        assertEquals("Revolut Visa ••4242", ev.accountHint)
+        assertNull(ev.account)
         assertEquals(Direction.OUT, ev.direction)
         assertEquals(680L, ev.amountCents)
         assertEquals("EL HORNO CC CENTRO", ev.merchant)
@@ -31,14 +31,14 @@ class ParsersTest {
     fun walletThousandsAndSabadellCard() {
         val ev = parse(WALLET, "MEDIA MARKT", "1.234,50 € con Sabadell Visa ••1234")!!
         assertEquals(123450L, ev.amountCents)
-        assertEquals(Account.SABADELL, ev.account)
+        assertEquals("Sabadell Visa ••1234", ev.accountHint)
     }
 
     @Test
     fun revolutCardPaymentIgnoresBalanceLine() {
         val ev = parse(REVOLUT, "El Horno Pan y Café", "🍽️ Has gastado 6,80 €\nSaldo de EUR: 1.509,16 €")!!
         assertEquals(Source.REVOLUT, ev.source)
-        assertEquals(Account.REVOLUT, ev.account)
+        assertNull(ev.account) // la pone la captura por la app del banco
         assertEquals(Direction.OUT, ev.direction)
         assertEquals(680L, ev.amountCents)
         assertEquals("El Horno Pan y Café", ev.merchant)

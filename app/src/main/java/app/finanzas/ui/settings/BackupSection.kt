@@ -49,6 +49,7 @@ private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsh
 /** Todos los movimientos (sin descartados) como filas de Excel, del más reciente al más antiguo. */
 suspend fun AppContainer.exportRows(): List<MovementRow> {
     val cats = db.categories().all().associate { it.id to it.name }
+    val accounts = db.accounts().all()
     return db.movements().all().filter { it.status != app.finanzas.domain.Status.DISCARDED }.sortedByDescending { it.occurredAt }.map { m ->
         MovementRow(
             date = m.localDate(),
@@ -56,7 +57,7 @@ suspend fun AppContainer.exportRows(): List<MovementRow> {
             category = m.categoryId?.let { cats[it] }.orEmpty(),
             kind = when (m.kind) { Kind.EXPENSE -> "Gasto"; Kind.INCOME -> "Ingreso"; Kind.REFUND -> "Devolución"; Kind.TRANSFER -> "Traspaso" },
             method = when (m.method) { Method.CARD -> "Tarjeta"; Method.BIZUM -> "Bizum"; Method.CASH -> "Efectivo"; Method.TRANSFER -> "Transferencia" },
-            account = accountLabel(m.account),
+            account = accountLabel(m.account, accounts),
             amountCents = if (m.kind == Kind.EXPENSE || (m.kind == Kind.TRANSFER && m.direction == app.finanzas.domain.Direction.OUT)) -m.amountCents else m.amountCents,
         )
     }

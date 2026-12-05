@@ -10,10 +10,15 @@ enum class Kind { EXPENSE, INCOME, TRANSFER, REFUND }
 
 enum class Method { CARD, BIZUM, CASH, TRANSFER }
 
-enum class Account { REVOLUT, SABADELL, CASH }
+/** Claves de las cuentas que vienen de serie. Las cuentas son configurables (tabla accounts); un movimiento guarda la clave. */
+object Account {
+    const val REVOLUT = "REVOLUT"
+    const val SABADELL = "SABADELL"
+    const val CASH = "CASH"
+}
 
-/** De dónde salió el dato: una notificación concreta o el registro manual. */
-enum class Source { WALLET, REVOLUT, SABADELL, MANUAL }
+/** De dónde salió el dato: una notificación concreta o el registro manual. BANK = app de banco leída por el lector genérico. */
+enum class Source { WALLET, REVOLUT, SABADELL, MANUAL, BANK }
 
 /** PENDING = capturado pero sin revisar; cuenta igualmente en "te quedan" porque el dinero ya salió. */
 enum class Status { PENDING, CONFIRMED, DISCARDED }
@@ -24,7 +29,7 @@ enum class IncomeType { SALARY, EXTRA_SAVED, EXTRA_USED }
 /** Resultado de interpretar una notificación de pago o de ingreso. */
 data class ParsedEvent(
     val source: Source,
-    val account: Account?,
+    val account: String?,
     val direction: Direction,
     val amountCents: Long,
     val merchant: String?,
@@ -32,4 +37,8 @@ data class ParsedEvent(
     val looksLikeTransfer: Boolean,
     val postedAt: Instant,
     val notificationKey: String,
+    /** Texto que dice de qué cuenta es (p. ej. la tarjeta en Wallet); la captura lo convierte en una cuenta. */
+    val accountHint: String? = null,
+    /** Leído por el lector genérico: puede estar mal, se marca para revisarlo. */
+    val approximate: Boolean = false,
 )

@@ -16,7 +16,7 @@ private val T0 = Instant.parse("2026-12-04T09:40:00Z")
 
 fun event(
     source: Source = Source.WALLET,
-    account: Account? = null,
+    account: String? = null,
     direction: Direction = Direction.OUT,
     amount: Long = 250,
     merchant: String? = "Starbucks",

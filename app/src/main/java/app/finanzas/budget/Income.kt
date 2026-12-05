@@ -18,9 +18,9 @@ enum class IncomeChoice { EXTRA_TO_SAVINGS, EXTRA_USE_THIS_MONTH, REFUND, IGNORE
 
 private const val SALARY_TOLERANCE = 0.15
 
-/** La nómina llega a Revolut y se parece (±15 %) al sueldo aproximado configurado. */
-fun looksLikeSalary(account: Account?, direction: Direction, amountCents: Long, salaryApproxCents: Long): Boolean =
-    direction == Direction.IN && account == Account.REVOLUT && salaryApproxCents > 0 &&
+/** La nómina llega a la cuenta marcada para ello (Revolut de serie) y se parece (±15 %) al sueldo aproximado configurado. */
+fun looksLikeSalary(account: String?, direction: Direction, amountCents: Long, salaryApproxCents: Long, salaryAccount: String? = Account.REVOLUT): Boolean =
+    direction == Direction.IN && account != null && account == salaryAccount && salaryApproxCents > 0 &&
         abs(amountCents - salaryApproxCents) <= salaryApproxCents * SALARY_TOLERANCE
 
 /** Reduce los movimientos del ciclo a las cifras que necesita "te quedan". */
@@ -58,7 +58,8 @@ fun spentByCategory(movements: List<MovementEntity>): Map<Long?, Long> =
 /** Reconoce la nómina sin preguntar; el resto de ingresos se le preguntan al usuario. */
 class IncomeClassifier(private val db: AppDatabase, private val salaryApproxCents: suspend () -> Long) {
     suspend fun autoClassify(m: MovementEntity): Boolean {
-        if (!looksLikeSalary(m.account, m.direction, m.amountCents, salaryApproxCents())) return false
+        val salaryAccount = db.accounts().all().firstOrNull { it.salary }?.key
+        if (!looksLikeSalary(m.account, m.direction, m.amountCents, salaryApproxCents(), salaryAccount)) return false
         val date = m.occurredAt.atZone(ZoneId.systemDefault()).toLocalDate()
         // Fuera de la ventana de cobro, o con una nómina ya en este ciclo, se pregunta: puede ser una paga extra.
         if (!isSalaryDay(date)) return false

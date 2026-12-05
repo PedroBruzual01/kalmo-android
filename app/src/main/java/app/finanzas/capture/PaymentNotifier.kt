@@ -14,7 +14,7 @@ import app.finanzas.MainActivity
 import app.finanzas.R
 import app.finanzas.data.AppDatabase
 import app.finanzas.data.MovementEntity
-import app.finanzas.domain.Account
+import app.finanzas.data.AccountEntity
 import app.finanzas.domain.formatEuros
 
 object Channels {
@@ -54,12 +54,9 @@ fun openAppIntent(context: Context, requestCode: Int, configure: Intent.() -> Un
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-fun accountLabel(a: Account?): String = when (a) {
-    Account.REVOLUT -> "Revolut"
-    Account.SABADELL -> "Sabadell"
-    Account.CASH -> "Efectivo"
-    null -> "Tarjeta"
-}
+/** Nombre de la cuenta para mostrar; sin cuenta conocida, "Tarjeta". */
+fun accountLabel(key: String?, accounts: List<AccountEntity>): String =
+    key?.let { k -> accounts.firstOrNull { it.key == k }?.name ?: k } ?: "Tarjeta"
 
 /** Avisos con botones que permiten registrar un pago sin abrir la app. */
 class PaymentNotifier(private val context: Context, private val db: AppDatabase) : Notifier {
@@ -70,7 +67,7 @@ class PaymentNotifier(private val context: Context, private val db: AppDatabase)
         val n = NotificationCompat.Builder(context, Channels.CAPTURE)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("${formatEuros(m.amountCents)} en ${m.merchant ?: "un comercio"}")
-            .setContentText("$category · ${accountLabel(m.account)}")
+            .setContentText("$category · ${accountLabel(m.account, db.accounts().all())}")
             .setContentIntent(openAppIntent(context, m.id.toInt()) { putExtra(Extras.OPEN, Extras.OPEN_REVIEW) })
             .addAction(0, "Correcto", ActionReceiver.intent(context, ActionReceiver.CONFIRM, m.id))
             .addAction(0, "Cambiar", openAppIntent(context, -m.id.toInt()) { putExtra(Extras.MOVEMENT_ID, m.id) })
@@ -87,7 +84,7 @@ class PaymentNotifier(private val context: Context, private val db: AppDatabase)
         val n = NotificationCompat.Builder(context, Channels.CAPTURE)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Has recibido ${formatEuros(m.amountCents)}")
-            .setContentText("${m.merchant ?: accountLabel(m.account)} · ¿Qué es?")
+            .setContentText("${m.merchant ?: accountLabel(m.account, db.accounts().all())} · ¿Qué es?")
             .setContentIntent(openAppIntent(context, m.id.toInt()) {
                 putExtra(Extras.OPEN, Extras.OPEN_REVIEW)
             })

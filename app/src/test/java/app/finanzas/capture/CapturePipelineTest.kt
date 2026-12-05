@@ -30,7 +30,7 @@ private fun fakeParse(pkg: String, title: String, text: String, at: Instant, key
     if (p.size != 6) return null
     return ParsedEvent(
         source = Source.valueOf(p[1]),
-        account = p[2].takeIf { it.isNotEmpty() }?.let(Account::valueOf),
+        account = p[2].takeIf { it.isNotEmpty() },
         direction = Direction.valueOf(p[0]),
         amountCents = p[3].toLong(),
         merchant = p[4].takeIf { it.isNotEmpty() },

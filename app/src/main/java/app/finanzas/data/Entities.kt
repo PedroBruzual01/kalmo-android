@@ -1,9 +1,9 @@
 package app.finanzas.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import app.finanzas.domain.Account
 import app.finanzas.domain.Direction
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
@@ -27,7 +27,7 @@ data class MovementEntity(
     val merchant: String?,
     val note: String?,
     val method: Method,
-    val account: Account?,
+    val account: String?,
     val source: Source,
     val occurredAt: Instant,
     val notificationKey: String?,
@@ -38,6 +38,22 @@ data class MovementEntity(
     val incomeType: IncomeType? = null,
     /** Cargo reconocido de un gasto fijo: ya está descontado en "te quedan", no cuenta como gasto variable. */
     val fixedId: Long? = null,
+    /** Leído por el lector genérico: se marca en el repaso para revisarlo con más cuidado. */
+    @ColumnInfo(defaultValue = "0") val approximate: Boolean = false,
+)
+
+/**
+ * Una cuenta del usuario. `key` es lo que guardan los movimientos (no cambia al renombrar).
+ * `pkg` es la app del banco: sus avisos se vigilan y se apuntan a esta cuenta.
+ */
+@Entity(tableName = "accounts")
+data class AccountEntity(
+    @PrimaryKey val key: String,
+    val name: String,
+    val pkg: String? = null,
+    /** Aquí llega la nómina. */
+    @ColumnInfo(defaultValue = "0") val salary: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
 )
 
 @Entity(tableName = "categories")

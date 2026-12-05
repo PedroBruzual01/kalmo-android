@@ -76,6 +76,7 @@ fun SettingsScreen(contentPadding: PaddingValues, onBack: () -> Unit, extraSecti
                 SettingRow("Ver notificaciones capturadas", "Para comprobar qué ha leído la app") { dialog = Dialog.RAW }
             }
         }
+        item { AccountsSection() }
         item {
             Section("Avisos") {
                 SettingRow("Repaso del día", reminder.format(hhmm)) { dialog = Dialog.REMINDER }

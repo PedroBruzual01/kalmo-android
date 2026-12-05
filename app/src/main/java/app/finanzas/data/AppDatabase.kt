@@ -21,11 +21,11 @@ class Converters {
     entities = [
         MovementEntity::class, CategoryEntity::class, MerchantRuleEntity::class,
         FixedExpenseEntity::class, PiggyBankEntity::class, CategoryLimitEntity::class,
-        SalaryEntity::class, RawNotificationEntity::class, LimitAlertEntity::class,
+        SalaryEntity::class, RawNotificationEntity::class, LimitAlertEntity::class, AccountEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -38,6 +38,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun salaries(): SalaryDao
     abstract fun rawNotifications(): RawNotificationDao
     abstract fun limitAlerts(): LimitAlertDao
+    abstract fun accounts(): AccountDao
 
     companion object {
         fun create(context: Context): AppDatabase =

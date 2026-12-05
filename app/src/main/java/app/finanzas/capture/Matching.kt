@@ -22,6 +22,7 @@ fun isSamePayment(a: ParsedEvent, b: ParsedEvent): Boolean =
 fun preferred(a: ParsedEvent, b: ParsedEvent): ParsedEvent = when {
     a.merchant != null && b.merchant == null -> a
     b.merchant != null && a.merchant == null -> b
+    a.approximate != b.approximate -> if (a.approximate) b else a
     a.source == Source.WALLET && b.source != Source.WALLET -> b
     else -> a
 }

@@ -27,7 +27,6 @@ class CaptureService : NotificationListenerService() {
     }
 
     private fun handle(sbn: StatusBarNotification) {
-        if (!isWatched(sbn.packageName)) return
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         val extras = n.extras
@@ -40,6 +39,8 @@ class CaptureService : NotificationListenerService() {
         val pipeline = (applicationContext as FinanzasApp).container.capture
         val container = (applicationContext as FinanzasApp).container
         scope.launch {
+            // Las apps de banco que el usuario asignó a una cuenta también se vigilan.
+            if (!isWatched(sbn.packageName) && container.db.accounts().byPkg(sbn.packageName) == null) return@launch
             pipeline.onNotification(sbn.packageName, title, text, Instant.ofEpochMilli(sbn.postTime), key)
             container.afterChange()
         }
@@ -57,8 +58,8 @@ class CaptureService : NotificationListenerService() {
 
     companion object {
         /**
-         * shortcut: además de los paquetes conocidos por los intérpretes, se vigila cualquier app cuyo nombre
-         * contenga wallet/revolut/sabadell para guardar ejemplos en bruto; se ajustará con los paquetes reales (Tarea 3).
+         * Apps con lector exacto, más cualquier app con wallet/revolut/sabadell en el nombre para guardar
+         * ejemplos en bruto. Las apps de banco de las cuentas se comprueban aparte (en la base de datos).
          */
         fun isWatched(pkg: String): Boolean =
             pkg in Parsers.packages || listOf("wallet", "revolut", "sabadell").any { it in pkg.lowercase() }

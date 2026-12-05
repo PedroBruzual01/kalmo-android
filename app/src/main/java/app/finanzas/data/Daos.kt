@@ -115,6 +115,20 @@ interface SalaryDao {
 }
 
 @Dao
+interface AccountDao {
+    @Query("SELECT * FROM accounts ORDER BY sortOrder, name") suspend fun all(): List<AccountEntity>
+    @Query("SELECT * FROM accounts ORDER BY sortOrder, name") fun observeAll(): Flow<List<AccountEntity>>
+    @Query("SELECT * FROM accounts WHERE pkg = :pkg LIMIT 1") suspend fun byPkg(pkg: String): AccountEntity?
+    @Upsert suspend fun upsert(a: AccountEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAll(a: List<AccountEntity>)
+    @Delete suspend fun delete(a: AccountEntity)
+    @Query("DELETE FROM accounts") suspend fun clear()
+    @Query("SELECT COUNT(*) FROM movements WHERE account = :key") suspend fun usage(key: String): Int
+    /** Solo una cuenta recibe la nómina. */
+    @Query("UPDATE accounts SET salary = (`key` = :key)") suspend fun setSalary(key: String)
+}
+
+@Dao
 interface RawNotificationDao {
     @Insert suspend fun insert(n: RawNotificationEntity): Long
     @Query("UPDATE raw_notifications SET parsed = 1 WHERE id = :id") suspend fun markParsed(id: Long)
