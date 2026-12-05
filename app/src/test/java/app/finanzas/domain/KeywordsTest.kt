@@ -1,6 +1,7 @@
 package app.finanzas.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class KeywordsTest {
@@ -11,6 +12,37 @@ class KeywordsTest {
         assertEquals("Supermercado", keywordCategory("pan"))
         assertEquals("Transporte", keywordCategory("Repsol"))
         assertEquals("Otros", keywordCategory("lavadora"))
+    }
+
+    @Test
+    fun realMerchantsOfTheUser() {
+        assertEquals("Transporte", keywordCategory("Ballenoil"))
+        assertEquals("Transporte", keywordCategory("BALLENOIL CIUDAD CALLE MAYOR"))
+        assertEquals("Compras", keywordCategory("La Perla Bisuteria"))
+        assertEquals("Compras", keywordCategory("Textil Marina Lencería y Hogar"))
+        assertEquals("Comer fuera", keywordCategory("El Horno Pan y Café"))
+    }
+
+    @Test
+    fun commonSpanishChains() {
+        val expected = mapOf(
+            "Supermercado" to listOf("MERCADONA 1234", "Lidl", "DIA %", "Consum", "Masymas", "Hipercor", "Supercor", "Ahorramas", "BonArea", "Panaderia Paco", "Fruteria Lola", "Carniceria"),
+            "Comer fuera" to listOf("Glovo", "Just Eat", "Uber Eats", "Burger King", "100 Montaditos", "Cerveceria El Puerto", "Heladeria", "Foster's Hollywood", "Domino's Pizza", "Granier", "Taperia"),
+            "Transporte" to listOf("Plenoil", "PETROPRIX", "Shell", "BP OIL", "Gasolinera Low Cost", "Estacion de servicio", "ALSA", "Cabify", "BlaBlaCar", "Renfe", "ITV", "Taller Martinez", "Lavado coche"),
+            "Ocio" to listOf("Cinesa", "Yelmo Cines", "Ticketmaster", "Nintendo", "Booking.com", "Airbnb", "Hotel Sol"),
+            "Compras" to listOf("MEDIA MARKT", "AMZN Mktp ES", "El Corte Ingles", "Druni", "Primor", "Joyeria Luna", "Zapateria", "Pull&Bear", "Bershka", "Mango", "Fnac", "PcComponentes", "Tiger"),
+            "Salud y deporte" to listOf("Basic-Fit", "McFit", "Altafit", "Farmacia Lda. Garcia", "Clinica dental", "Optica", "Peluqueria", "Barberia"),
+            "Suscripciones" to listOf("Google Play", "APPLE.COM/BILL", "Amazon Prime", "Audible"),
+            "Hogar" to listOf("IKEA", "Leroy Merlin", "Bricomart", "Movistar", "Vodafone", "Digi Mobil", "Pepephone", "Lavanderia", "Ferreteria"),
+        )
+        for ((category, merchants) in expected) for (m in merchants) assertEquals(m, category, keywordCategory(m))
+    }
+
+    @Test
+    fun wordsInsideOtherWordsDoNotCount() {
+        assertNotEquals("Transporte", keywordCategory("Entrenamiento personal")) // "tren"
+        assertNotEquals("Supermercado", keywordCategory("Comedia")) // "dia"
+        assertNotEquals("Supermercado", keywordCategory("MEDIA MARKT")) // "dia"
     }
 
     @Test
