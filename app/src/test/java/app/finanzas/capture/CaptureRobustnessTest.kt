@@ -55,19 +55,19 @@ class CaptureRobustnessTest {
     }
 
     @Test
-    fun updatedNoticeWithSameKeyIsTheSamePayment() = runTest {
+    fun walletRewritesItsNoticeButRevolutReusesIt() = runTest {
         val db = testDb(); Seed.populate(db)
         val notifier = CountingNotifier()
         val pipeline = CapturePipeline(db, notifier, { _, _, text, at, key -> simple(text, at, key) })
-        pipeline.onNotification("r", "t", "REVOLUT;250;", t0, "rev-key|111")
-        pipeline.onNotification("r", "t", "REVOLUT;250;Starbucks", t0.plusSeconds(20), "rev-key|222")
-        val all = db.movements().all()
-        assertEquals(1, all.size)
-        assertEquals("Starbucks", all.single().merchant)
+        // Wallet reescribe su aviso (mismo aviso de Android) con otro nombre, incluso 40 minutos después.
+        pipeline.onNotification("w", "t", "WALLET;1000;TEXTIL MARINA", t0, "0|wallet|1001|-82|1|111")
+        pipeline.onNotification("w", "t", "WALLET;1000;Textil Marina Lencería y Hogar", t0.plusSeconds(40 * 60), "0|wallet|1001|-82|1|222")
+        assertEquals(1, db.movements().all().size)
         assertEquals(1, notifier.payments)
-        // Un pago distinto que reutiliza la misma clave de Android sí cuenta.
-        pipeline.onNotification("r", "t", "REVOLUT;400;Zara", t0.plusSeconds(60), "rev-key|333")
-        assertEquals(2, db.movements().all().size)
+        // Revolut reutiliza el mismo aviso de Android para pagos distintos del mismo importe: cuentan los dos.
+        pipeline.onNotification("r", "t", "REVOLUT;250;Starbucks", t0.plusSeconds(3600), "0|rev|0|☕ Has gastado 2,50 €|2|333")
+        pipeline.onNotification("r", "t", "REVOLUT;250;Granier", t0.plusSeconds(3660), "0|rev|0|☕ Has gastado 2,50 €|2|444")
+        assertEquals(3, db.movements().all().size)
         db.close()
     }
 

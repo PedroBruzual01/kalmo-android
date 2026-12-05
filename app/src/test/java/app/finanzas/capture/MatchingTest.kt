@@ -36,6 +36,14 @@ class MatchingTest {
     }
 
     @Test
+    fun bankNameBeatsWalletNameWhenBothHaveOne() {
+        val wallet = event(Source.WALLET, merchant = "EL HORNO CC CENTRO")
+        val revolut = event(Source.REVOLUT, Account.REVOLUT, merchant = "El Horno Pan y Café")
+        assertEquals(revolut, preferred(wallet, revolut))
+        assertEquals(revolut, preferred(revolut, wallet))
+    }
+
+    @Test
     fun merchantBeatsWalletWhenWalletHasNone() {
         val wallet = event(Source.WALLET, merchant = null)
         val revolut = event(Source.REVOLUT, Account.REVOLUT, merchant = "Starbucks")

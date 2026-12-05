@@ -120,6 +120,7 @@ interface RawNotificationDao {
     @Query("UPDATE raw_notifications SET parsed = 1 WHERE id = :id") suspend fun markParsed(id: Long)
     @Query("SELECT * FROM raw_notifications ORDER BY postedAt DESC LIMIT 300") fun observeRecent(): Flow<List<RawNotificationEntity>>
     @Query("SELECT COUNT(*) FROM raw_notifications") suspend fun count(): Int
+    @Query("SELECT COUNT(*) FROM raw_notifications WHERE parsed = 1 AND noticeId = :noticeId") suspend fun parsedCount(noticeId: String): Int
 }
 
 @Dao

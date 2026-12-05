@@ -99,6 +99,8 @@ data class RawNotificationEntity(
     val text: String,
     val postedAt: Instant,
     val parsed: Boolean,
+    /** Clave de Android del aviso (sin la huella del texto): reconoce cuándo Wallet republica un aviso ya entendido. */
+    val noticeId: String? = null,
 )
 
 /** Recuerda qué avisos de límite (80 / 100 %) ya se enviaron en cada ciclo. */

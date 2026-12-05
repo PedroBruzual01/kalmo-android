@@ -18,11 +18,11 @@ fun isSamePayment(a: ParsedEvent, b: ParsedEvent): Boolean =
         a.source != b.source &&
         Duration.between(a.postedAt, b.postedAt).abs() <= DUPLICATE_WINDOW
 
-/** De dos avisos del mismo pago, el que trae comercio; si empatan, el de Wallet (suele traer el nombre limpio). */
+/** De dos avisos del mismo pago, el que trae comercio; si empatan, el del banco ("El Horno Pan y Café" frente a "EL HORNO CC CENTRO" de Wallet). */
 fun preferred(a: ParsedEvent, b: ParsedEvent): ParsedEvent = when {
     a.merchant != null && b.merchant == null -> a
     b.merchant != null && a.merchant == null -> b
-    b.source == Source.WALLET && a.source != Source.WALLET -> b
+    a.source == Source.WALLET && b.source != Source.WALLET -> b
     else -> a
 }
 

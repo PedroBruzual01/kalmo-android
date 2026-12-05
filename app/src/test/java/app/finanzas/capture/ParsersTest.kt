@@ -1,0 +1,70 @@
+package app.finanzas.capture
+
+import app.finanzas.domain.Account
+import app.finanzas.domain.Direction
+import app.finanzas.domain.Method
+import app.finanzas.domain.Source
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.Instant
+
+/** Textos reales de los avisos del usuario (5/12/2026). */
+class ParsersTest {
+    private val at = Instant.parse("2026-12-05T10:00:00Z")
+    private fun parse(pkg: String, title: String, text: String) = Parsers.parse(pkg, title, text, at, "k")
+
+    @Test
+    fun walletCardPayment() {
+        val ev = parse(WALLET, "EL HORNO CC CENTRO", "6,80 € con Revolut Visa ••4242")!!
+        assertEquals(Source.WALLET, ev.source)
+        assertEquals(Account.REVOLUT, ev.account)
+        assertEquals(Direction.OUT, ev.direction)
+        assertEquals(680L, ev.amountCents)
+        assertEquals("EL HORNO CC CENTRO", ev.merchant)
+        assertEquals(Method.CARD, ev.method)
+        assertEquals(false, ev.looksLikeTransfer)
+        assertEquals("k", ev.notificationKey)
+    }
+
+    @Test
+    fun walletThousandsAndSabadellCard() {
+        val ev = parse(WALLET, "MEDIA MARKT", "1.234,50 € con Sabadell Visa ••1234")!!
+        assertEquals(123450L, ev.amountCents)
+        assertEquals(Account.SABADELL, ev.account)
+    }
+
+    @Test
+    fun revolutCardPaymentIgnoresBalanceLine() {
+        val ev = parse(REVOLUT, "El Horno Pan y Café", "🍽️ Has gastado 6,80 €\nSaldo de EUR: 1.509,16 €")!!
+        assertEquals(Source.REVOLUT, ev.source)
+        assertEquals(Account.REVOLUT, ev.account)
+        assertEquals(Direction.OUT, ev.direction)
+        assertEquals(680L, ev.amountCents)
+        assertEquals("El Horno Pan y Café", ev.merchant)
+        assertEquals(Method.CARD, ev.method)
+    }
+
+    @Test
+    fun revolutWholeEuros() {
+        assertEquals(3000L, parse(REVOLUT, "Ballenoil", "🚌 Has gastado 30 €\nSaldo de EUR: 1.479,16 €")!!.amountCents)
+    }
+
+    @Test
+    fun revolutPromosAndAlertsAreNotPayments() {
+        assertNull(parse(REVOLUT, "BTC alcanza su mínimo en 52 semanas", "El precio de BTC ha caído hasta \$49,517"))
+        assertNull(parse(REVOLUT, "Recompensas en Compras", "Llévate hasta 20 puntos por cada 10 € que gastes en Compras y canjéalos por millas aéreas"))
+        assertNull(parse(REVOLUT, "Crea una cuenta Pro gratis", "Gestiona tus finanzas personales y profesionales de forma independiente en una misma app. Sujeto a TyC"))
+    }
+
+    @Test
+    fun foreignCurrencyAndUnknownAppsAreLeftRaw() {
+        assertNull(parse(REVOLUT, "Amazon US", "🛍 Has gastado 12 \$\nSaldo de USD: 40 \$"))
+        assertNull(parse("com.otra.app", "EL HORNO", "6,80 € con Revolut Visa ••4242"))
+    }
+
+    companion object {
+        const val WALLET = "com.google.android.apps.walletnfcrel"
+        const val REVOLUT = "com.revolut.revolut"
+    }
+}
