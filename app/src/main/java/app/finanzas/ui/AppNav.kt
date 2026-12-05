@@ -50,6 +50,17 @@ import app.finanzas.capture.Extras
 import app.finanzas.data.MovementEntity
 import app.finanzas.domain.Kind
 import app.finanzas.ui.components.LocalContainer
+import app.finanzas.ui.components.Motion
+import app.finanzas.ui.components.navEnter
+import app.finanzas.ui.components.navExit
+import app.finanzas.ui.components.navPopEnter
+import app.finanzas.ui.components.navPopExit
+import app.finanzas.ui.components.pressScale
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.graphicsLayer
 import app.finanzas.ui.entry.EntrySheet
 import app.finanzas.ui.home.HomeScreen
 import app.finanzas.ui.limits.LimitsScreen
@@ -114,7 +125,12 @@ fun AppRoot(
         containerColor = Calma.background,
         bottomBar = { if (TABS.any { it.route == route }) BottomBar(route, nav) { entryPrefix = "" } },
     ) { padding ->
-        NavHost(nav, startDestination = Routes.HOME, Modifier.fillMaxSize()) {
+        val isTab: (String?) -> Boolean = { r -> TABS.any { it.route == r } }
+        NavHost(
+            nav, startDestination = Routes.HOME, Modifier.fillMaxSize(),
+            enterTransition = { navEnter(isTab) }, exitTransition = { navExit(isTab) },
+            popEnterTransition = { navPopEnter(isTab) }, popExitTransition = { navPopExit(isTab) },
+        ) {
             composable(Routes.HOME) {
                 HomeScreen(home, categories, onReview = { nav.navigate(Routes.REVIEW) }, onOpenMovement = { openEdit(it, null) }, onSettings = { nav.navigate(Routes.SETTINGS) }, contentPadding = padding)
             }
@@ -139,9 +155,10 @@ private fun BottomBar(route: String?, nav: NavHostController, onAdd: () -> Unit)
         Row(Modifier.fillMaxWidth().height(72.dp), verticalAlignment = Alignment.CenterVertically) {
             TABS.take(2).forEach { TabItem(it, route == it.route, nav) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                val press = remember { MutableInteractionSource() }
                 FloatingActionButton(
-                    onClick = onAdd, shape = CircleShape, containerColor = Calma.accent, contentColor = Color.White,
-                    elevation = FloatingActionButtonDefaults.elevation(2.dp), modifier = Modifier.size(58.dp).offset(y = (-14).dp),
+                    onClick = onAdd, shape = CircleShape, containerColor = Calma.accent, contentColor = Color.White, interactionSource = press,
+                    elevation = FloatingActionButtonDefaults.elevation(2.dp), modifier = Modifier.size(58.dp).offset(y = (-14).dp).pressScale(press, 0.9f),
                 ) { Icon(Icons.Outlined.Add, contentDescription = "Añadir gasto", Modifier.size(28.dp)) }
             }
             TABS.drop(2).forEach { TabItem(it, route == it.route, nav) }
@@ -151,7 +168,8 @@ private fun BottomBar(route: String?, nav: NavHostController, onAdd: () -> Unit)
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.TabItem(tab: Tab, selected: Boolean, nav: NavHostController) {
-    val color = if (selected) Calma.accent else Calma.muted
+    val color by animateColorAsState(if (selected) Calma.accent else Calma.muted, tween(Motion.MEDIUM), label = "tabColor")
+    val lift by animateFloatAsState(if (selected) 1.12f else 1f, Motion.soft(), label = "tabIcon")
     Column(
         Modifier.weight(1f).height(72.dp).selectable(selected = selected, role = Role.Tab) {
             nav.navigate(tab.route) {
@@ -163,7 +181,7 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(tab: Tab, select
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        Icon(tab.icon, contentDescription = null, tint = color)
+        Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.graphicsLayer { scaleX = lift; scaleY = lift })
         Text(tab.label, color = color, style = MaterialTheme.typography.labelSmall, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }

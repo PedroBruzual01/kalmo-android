@@ -67,7 +67,7 @@ fun ReviewScreen(
             )
         }
         if (pending.isNotEmpty()) item { SectionLabel("Por revisar (${pending.size})") }
-        items(pending, key = { it.id }) { m -> PendingItem(m, categories, onEdit) }
+        items(pending, key = { it.id }) { m -> PendingItem(m, categories, onEdit, Modifier.animateItem()) }
         item {
             SectionLabel("¿Algo que no haya visto?")
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -85,10 +85,10 @@ fun ReviewScreen(
 }
 
 @Composable
-private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>, onEdit: (MovementEntity, Kind?) -> Unit) {
+private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>, onEdit: (MovementEntity, Kind?) -> Unit, modifier: Modifier = Modifier) {
     val container = LocalContainer.current
     val accounts by container.db.accounts().observeAll().collectAsState(initial = emptyList())
-    CalmaCard {
+    CalmaCard(modifier) {
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(m.merchant ?: if (m.kind == Kind.INCOME) "Dinero recibido" else "Pago", style = MaterialTheme.typography.titleSmall)

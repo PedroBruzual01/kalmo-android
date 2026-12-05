@@ -38,6 +38,10 @@ import app.finanzas.ui.components.CalmaCard
 import app.finanzas.ui.components.CategoryIcon
 import app.finanzas.ui.components.MovementRow
 import app.finanzas.ui.components.ProgressBar
+import app.finanzas.ui.components.AnimatedEuros
+import app.finanzas.ui.components.appear
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import app.finanzas.ui.components.monthName
 import app.finanzas.ui.components.shortDate
 import app.finanzas.ui.theme.Calma
@@ -68,8 +72,8 @@ fun HomeScreen(
                 }
             }
         }
-        item { Hero(state) }
-        if (state.pending.isNotEmpty()) item { PendingCard(state.pending, onReview) }
+        item { Hero(state, Modifier.appear(0)) }
+        if (state.pending.isNotEmpty()) item { PendingCard(state.pending, onReview, Modifier.appear(1).animateItem()) }
         state.warnings.forEach { w ->
             item {
                 Text(
@@ -79,14 +83,14 @@ fun HomeScreen(
             }
         }
         item {
-            Row(verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.appear(2), verticalAlignment = Alignment.Bottom) {
                 Text("Hoy", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 val todaySpent = state.today.filter { it.kind == Kind.EXPENSE }.sumOf { it.amountCents }
                 Text(formatEuros(-todaySpent), style = Numbers.merge(MaterialTheme.typography.bodyMedium), color = Calma.muted)
             }
         }
         item {
-            CalmaCard {
+            CalmaCard(Modifier.appear(3).animateContentSize()) {
                 if (state.today.isEmpty()) {
                     Text("Aún no hay movimientos hoy.", Modifier.padding(vertical = 16.dp), color = Calma.muted, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -100,15 +104,15 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Hero(state: HomeState) {
+private fun Hero(state: HomeState, modifier: Modifier = Modifier) {
     val s = state.summary
-    CalmaCard(padding = 24.dp) {
+    CalmaCard(modifier, padding = 24.dp) {
         Spacer(Modifier.height(20.dp))
         Text("Te quedan", style = MaterialTheme.typography.bodyMedium, color = Calma.muted)
-        Text(
-            formatEuros(s.remainingCents, decimals = false),
+        AnimatedEuros(
+            s.remainingCents, decimals = false,
             style = Numbers.merge(MaterialTheme.typography.displayLarge),
-            color = if (s.remainingCents < 0) Calma.warnText else Calma.ink,
+            color = animateColorAsState(if (s.remainingCents < 0) Calma.warnText else Calma.ink, label = "remainingColor").value,
         )
         Text("≈ ${formatEuros(s.perDayCents, decimals = false)} al día · ${s.daysLeft} ${if (s.daysLeft == 1) "día" else "días"}", style = MaterialTheme.typography.bodyMedium, color = Calma.muted)
         Spacer(Modifier.height(14.dp))
@@ -123,8 +127,8 @@ private fun Hero(state: HomeState) {
 }
 
 @Composable
-private fun PendingCard(pending: List<MovementEntity>, onReview: () -> Unit) {
-    CalmaCard {
+private fun PendingCard(pending: List<MovementEntity>, onReview: () -> Unit, modifier: Modifier = Modifier) {
+    CalmaCard(modifier) {
         Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CategoryIcon("Schedule")
             Column(Modifier.weight(1f)) {

@@ -1,6 +1,16 @@
 package app.finanzas.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,8 +106,13 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) =
 
 @Composable
 fun ProgressBar(progress: Float, modifier: Modifier = Modifier, color: Color = Calma.accent, height: Dp = 8.dp) {
+    // Crece desde 0 al aparecer y se desliza al cambiar; el color también cambia suave (p. ej. al pasarse del límite).
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { started = true }
+    val shown by animateFloatAsState(if (started) progress.coerceIn(0f, 1f) else 0f, tween(Motion.LONG, easing = Motion.easing), label = "progress")
+    val tint by animateColorAsState(color, tween(Motion.MEDIUM), label = "progressColor")
     Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(Calma.track)) {
-        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(height).clip(RoundedCornerShape(height / 2)).background(color))
+        Box(Modifier.fillMaxWidth(shown).height(height).clip(RoundedCornerShape(height / 2)).background(tint))
     }
 }
 
@@ -112,8 +127,9 @@ fun CategoryIcon(iconKey: String?, modifier: Modifier = Modifier, size: Dp = 40.
 @Composable
 fun MovementRow(m: MovementEntity, categoryName: String?, iconKey: String?, showDivider: Boolean, onClick: () -> Unit) {
     if (showDivider) HorizontalDivider(color = Calma.line)
+    val press = remember { MutableInteractionSource() }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(vertical = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).pressScale(press, 0.98f).clickable(press, LocalIndication.current, onClick = onClick).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -137,19 +153,23 @@ fun MovementRow(m: MovementEntity, categoryName: String?, iconKey: String?, show
 }
 
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Calma.accent) =
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Calma.accent) {
+    val press = remember { MutableInteractionSource() }
     Button(
-        onClick, modifier.heightIn(min = 52.dp), enabled = enabled, shape = RoundedCornerShape(26.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
+        onClick, modifier.heightIn(min = 52.dp).pressScale(press), enabled = enabled, shape = RoundedCornerShape(26.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White), interactionSource = press,
     ) { Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
+}
 
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val press = remember { MutableInteractionSource() }
     OutlinedButton(
-        onClick, modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(24.dp),
+        onClick, modifier.heightIn(min = 48.dp).pressScale(press), shape = RoundedCornerShape(24.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Calma.line),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = Calma.surface, contentColor = Calma.ink),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Calma.surface, contentColor = Calma.ink), interactionSource = press,
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+}
 
 @Composable
 fun ScreenTitle(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
