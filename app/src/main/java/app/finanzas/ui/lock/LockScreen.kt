@@ -71,7 +71,8 @@ fun PinPad(title: String, subtitle: String?, error: String?, enabled: Boolean = 
                             else -> TextButton(
                                 onClick = {
                                     if (digits.length < 6) digits += k
-                                    if (digits.length == 6) { val pin = digits; onComplete(pin) }
+                                    // Se vacía al completar: el siguiente paso (repetir, PIN nuevo) empieza en blanco.
+                                    if (digits.length == 6) { val pin = digits; digits = ""; onComplete(pin) }
                                 },
                                 enabled = enabled, modifier = Modifier.size(72.dp).clip(CircleShape).background(Calma.surface),
                             ) { Text(k, style = MaterialTheme.typography.titleLarge, color = Calma.ink) }
