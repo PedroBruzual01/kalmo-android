@@ -20,7 +20,7 @@ private val HEADERS = listOf("Fecha", "Concepto", "Categoría", "Tipo", "Método
 
 /** Hoja "Movimientos" con fechas e importes como números de verdad, para poder sumar y filtrar en Excel. */
 fun exportXlsx(rows: List<MovementRow>, out: OutputStream) {
-    val wb = Workbook(out, "Finanzas", "1.0")
+    val wb = Workbook(out, "Kalmo", "1.0")
     val ws = wb.newWorksheet("Movimientos")
     HEADERS.forEachIndexed { c, h -> ws.value(0, c, h) }
     ws.range(0, 0, 0, HEADERS.lastIndex).style().bold().set()

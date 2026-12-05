@@ -77,7 +77,7 @@ fun rememberExcelExport(): () -> Unit {
             Toast.makeText(context, if (ok) "Excel guardado" else "No se pudo guardar el Excel", Toast.LENGTH_SHORT).show()
         }
     }
-    return { launcher.launch("finanzas-${LocalDate.now()}.xlsx") }
+    return { launcher.launch("kalmo-${LocalDate.now()}.xlsx") }
 }
 
 private enum class BackupDialog { PASSWORD, RESTORE }

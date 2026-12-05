@@ -130,7 +130,7 @@ private fun ListenerStep(next: () -> Unit) {
     }
     PermissionStep(
         "Captura automática",
-        "Para apuntar tus pagos solo, la app necesita leer las notificaciones de Google Wallet, Revolut y Sabadell. El resto se ignora y nada sale del móvil.\n\nEn la lista, activa «Finanzas».",
+        "Para apuntar tus pagos solo, la app necesita leer las notificaciones de Google Wallet, Revolut y Sabadell. El resto se ignora y nada sale del móvil.\n\nEn la lista, activa «Kalmo».",
         granted, "Dar acceso a notificaciones",
         { context.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, next,
     )
@@ -178,7 +178,7 @@ private fun HyperOsStep(next: () -> Unit) {
             context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")))
         }, Modifier.fillMaxWidth().padding(vertical = 8.dp))
         Text("2. Inicio automático", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
-        Text("Activa «Inicio automático» para Finanzas. HyperOS no permite comprobarlo desde la app.", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+        Text("Activa «Inicio automático» para Kalmo. HyperOS no permite comprobarlo desde la app.", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
         SecondaryButton("Abrir inicio automático", { openAutostart(context) }, Modifier.fillMaxWidth().padding(vertical = 8.dp))
     }
     PrimaryButton("Hecho", next, Modifier.fillMaxWidth())

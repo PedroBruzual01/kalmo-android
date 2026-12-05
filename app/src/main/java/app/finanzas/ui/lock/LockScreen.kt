@@ -113,7 +113,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().background(Calma.background).systemBarsPadding(), verticalArrangement = Arrangement.Center) {
         PinPad(
-            title = "Finanzas",
+            title = "Kalmo",
             subtitle = if (waitSeconds > 0) "Demasiados intentos. Espera $waitSeconds s." else "Introduce tu PIN",
             error = error,
             enabled = waitSeconds == 0 && checking == null,

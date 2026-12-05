@@ -9,7 +9,9 @@
     <application
         android:name=".FinanzasApp"
         android:allowBackup="false"
-        android:label="Finanzas"
+        android:label="Kalmo"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
@@ -27,7 +29,7 @@
         <service
             android:name=".capture.CaptureService"
             android:exported="true"
-            android:label="Finanzas: captura de pagos"
+            android:label="Kalmo: captura de pagos"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

@@ -53,7 +53,7 @@ object BackupPassword {
 }
 
 /** Nombre de los archivos de copia; se conservan las 8 últimas. */
-private const val PREFIX = "finanzas-"
+private const val PREFIX = "kalmo-"
 private const val SUFFIX = ".fnz"
 private const val KEEP = 8
 

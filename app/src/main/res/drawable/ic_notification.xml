@@ -1,9 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono de los avisos: la misma moneda sobre el agua, en blanco (Android lo tiñe). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M4,6h14v3h2v9a2,2 0,0 1,-2 2H4a2,2 0,0 1,-2 -2V8a2,2 0,0 1,2 -2zM16,12a1.5,1.5 0,1 0,0 3a1.5,1.5 0,1 0,0 -3zM5,3h11v2H5z" />
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M54,22 a17,17 0 1,0 0.01,0" android:strokeColor="#FFFFFFFF" android:strokeWidth="10" />
+    <path android:pathData="M18,72 C30,64 42,64 54,72 S78,80 90,72" android:strokeColor="#FFFFFFFF" android:strokeWidth="10" android:strokeLineCap="round" />
+    <path android:pathData="M32,90 L76,90" android:strokeColor="#FFFFFFFF" android:strokeWidth="9" android:strokeLineCap="round" />
 </vector>
