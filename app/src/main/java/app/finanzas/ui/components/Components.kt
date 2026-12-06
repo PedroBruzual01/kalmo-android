@@ -158,7 +158,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     Button(
         onClick, modifier.heightIn(min = 52.dp).pressScale(press), enabled = enabled, shape = RoundedCornerShape(26.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White), interactionSource = press,
-    ) { Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
+    ) { Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
@@ -168,7 +168,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         onClick, modifier.heightIn(min = 48.dp).pressScale(press), shape = RoundedCornerShape(24.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Calma.line),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = Calma.surface, contentColor = Calma.ink), interactionSource = press,
-    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+    ) { Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable

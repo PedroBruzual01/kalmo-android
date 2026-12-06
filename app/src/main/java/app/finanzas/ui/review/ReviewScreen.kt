@@ -100,28 +100,39 @@ private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>
             Text(formatEuros(m.amountCents), style = Numbers.merge(MaterialTheme.typography.titleMedium))
         }
         if (m.kind == Kind.INCOME) {
-            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton("Extra al ahorro", { container.change { movements.classifyIncome(m.id, IncomeChoice.EXTRA_TO_SAVINGS, null) } }, Modifier.weight(1f))
-                SecondaryButton("Devolución", { onEdit(m, Kind.REFUND) })
-                SecondaryButton("Ignorar", { container.change { movements.classifyIncome(m.id, IncomeChoice.IGNORE, null) } })
-            }
+            ReviewActions(
+                "Extra al ahorro", { container.change { movements.classifyIncome(m.id, IncomeChoice.EXTRA_TO_SAVINGS, null) } },
+                "Devolución", { onEdit(m, Kind.REFUND) },
+                "Ignorar", { container.change { movements.classifyIncome(m.id, IncomeChoice.IGNORE, null) } },
+            )
         } else if (m.source == Source.BALANCE) {
             // Dinero que falta según el saldo del banco y del que no hubo aviso.
             Text("Salió de ${accountLabel(m.account, accounts)} sin aviso. ¿Qué fue?", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
-            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton("Fue un Bizum", { container.change { movements.markAsBizum(m.id) } }, Modifier.weight(1f))
-                SecondaryButton("Otro gasto", { onEdit(m, null) })
-                SecondaryButton("No es gasto", { container.change { movements.discard(m.id) } })
-            }
+            ReviewActions(
+                "Fue un Bizum", { container.change { movements.markAsBizum(m.id) } },
+                "Otro gasto", { onEdit(m, null) },
+                "No es gasto", { container.change { movements.discard(m.id) } },
+            )
         } else {
-            val cat = m.categoryId?.let { categories[it] }?.name ?: "Elegir categoría"
-            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton("$cat ✓", {
-                    if (m.categoryId == null) onEdit(m, null) else container.change { movements.confirm(m.id, null) }
-                }, Modifier.weight(1f))
-                SecondaryButton("Cambiar", { onEdit(m, null) })
-                SecondaryButton("No es gasto", { container.change { movements.discard(m.id) } })
-            }
+            val cat = m.categoryId?.let { categories[it] }?.name
+            ReviewActions(
+                if (cat == null) "Elegir categoría" else "Aceptar · $cat",
+                { if (m.categoryId == null) onEdit(m, null) else container.change { movements.confirm(m.id, null) } },
+                "Cambiar", { onEdit(m, null) },
+                "No es gasto", { container.change { movements.discard(m.id) } },
+            )
+        }
+    }
+}
+
+/** Acción principal a todo el ancho y las otras dos debajo, a partes iguales: así ningún texto se parte. */
+@Composable
+private fun ReviewActions(primary: String, onPrimary: () -> Unit, second: String, onSecond: () -> Unit, third: String, onThird: () -> Unit) {
+    Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PrimaryButton(primary, onPrimary, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton(second, onSecond, Modifier.weight(1f))
+            SecondaryButton(third, onThird, Modifier.weight(1f))
         }
     }
 }
