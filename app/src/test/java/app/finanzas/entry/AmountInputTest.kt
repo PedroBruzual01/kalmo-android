@@ -24,3 +24,18 @@ class AmountInputTest {
         org.junit.Assert.assertEquals(null, amountInputCents(","))
     }
 }
+
+class EntryDateTest {
+    private val zone = java.time.ZoneId.of("Europe/Madrid")
+    private val now = java.time.Instant.parse("2026-12-06T15:30:00Z") // 16:30 en Madrid
+
+    @Test
+    fun todayIsNow() = org.junit.Assert.assertEquals(now, entryInstant(java.time.LocalDate.of(2026, 12, 6), now, zone))
+
+    @Test
+    fun anotherDayKeepsTheTimeOfDay() =
+        org.junit.Assert.assertEquals(java.time.Instant.parse("2026-12-04T15:30:00Z"), entryInstant(java.time.LocalDate.of(2026, 12, 4), now, zone))
+
+    @Test
+    fun theFutureIsNotAllowed() = org.junit.Assert.assertEquals(now, entryInstant(java.time.LocalDate.of(2026, 12, 9), now, zone))
+}

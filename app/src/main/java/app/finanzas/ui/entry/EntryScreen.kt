@@ -49,6 +49,17 @@ import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
 import app.finanzas.domain.formatEuros
 import app.finanzas.entry.amountInputCents
+import app.finanzas.entry.entryInstant
+import app.finanzas.ui.components.shortDate
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import app.finanzas.entry.isAmountInput
 import app.finanzas.ui.change
 import app.finanzas.ui.components.LocalContainer
@@ -74,6 +85,9 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
     val categories by container.db.categories().observeAll().collectAsState(initial = emptyList())
     val accounts by container.db.accounts().observeAll().collectAsState(initial = emptyList())
     // De qué cuenta sale (o a cuál entra), para que su saldo cuadre. Efectivo va con el método efectivo; si no, la de la nómina.
+    // Hoy por defecto; se puede apuntar algo de días anteriores (nunca futuro).
+    var date by rememberSaveable { mutableStateOf(LocalDate.now()) }
+    var pickingDate by remember { mutableStateOf(false) }
     var accountKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(method, accounts) {
         val salaryKey = accounts.firstOrNull { it.salary }?.key ?: accounts.firstOrNull { it.key != Account.CASH }?.key
@@ -124,6 +138,19 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             )
             Column(Modifier.appear(3), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel("Fecha")
+                val today = LocalDate.now()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(date == today, { date = today }, label = { Text("Hoy") }, colors = chipColors())
+                    FilterChip(date == today.minusDays(1), { date = today.minusDays(1) }, label = { Text("Ayer") }, colors = chipColors())
+                    val other = date.isBefore(today.minusDays(1))
+                    FilterChip(
+                        other, { pickingDate = true }, label = { Text(if (other) shortDate(date) else "Otra fecha") }, colors = chipColors(),
+                        leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null, Modifier.size(18.dp)) },
+                    )
+                }
+            }
+            Column(Modifier.appear(3), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Cómo")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(Method.CARD to "Tarjeta", Method.BIZUM to "Bizum", Method.CASH to "Efectivo").forEach { (m, label) ->
@@ -157,11 +184,35 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
             enabled = cents != null, modifier = Modifier.fillMaxWidth().padding(20.dp),
             onClick = {
                 val c = cents ?: return@PrimaryButton
-                container.change { movements.addManual(concept, c, method, categoryId, kind, account = accountKey) }
+                container.change { movements.addManual(concept, c, method, categoryId, kind, at = entryInstant(date, Instant.now()), account = accountKey) }
                 onDone()
             },
         )
     }
+    if (pickingDate) EntryDatePicker(date, onDismiss = { pickingDate = false }) { date = it; pickingDate = false }
+}
+
+/** Calendario para elegir el día; los días futuros no se pueden marcar. */
+@Composable
+private fun EntryDatePicker(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
+    // El calendario trabaja en milisegundos UTC a medianoche.
+    val todayUtc = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= todayUtc
+            override fun isSelectableYear(year: Int) = year <= LocalDate.now().year
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) } ?: onDismiss()
+            }) { Text("Aceptar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    ) { DatePicker(state) }
 }
 
 @Composable

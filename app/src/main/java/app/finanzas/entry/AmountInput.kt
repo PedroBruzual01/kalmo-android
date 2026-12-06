@@ -7,3 +7,13 @@ fun isAmountInput(s: String): Boolean = Regex("""^\d{0,7}([.,]\d{0,2})?$""").mat
 fun amountInputCents(s: String): Long? =
     s.takeIf { isAmountInput(it) && it.any(Char::isDigit) }?.replace(',', '.')?.toBigDecimalOrNull()
         ?.movePointRight(2)?.toLong()?.takeIf { it > 0 }
+
+/**
+ * Momento con el que se guarda un movimiento apuntado para `date`: hoy es "ahora"; otro día conserva la hora actual
+ * (así se ordena con sentido entre los de ese día). Una fecha futura no se admite: se queda en hoy.
+ */
+fun entryInstant(date: java.time.LocalDate, now: java.time.Instant, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): java.time.Instant {
+    val today = now.atZone(zone).toLocalDate()
+    if (!date.isBefore(today)) return now
+    return date.atTime(now.atZone(zone).toLocalTime()).atZone(zone).toInstant()
+}
