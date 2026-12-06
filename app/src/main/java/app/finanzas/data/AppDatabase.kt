@@ -25,7 +25,7 @@ class Converters {
         FixedExpenseEntity::class, PiggyBankEntity::class, CategoryLimitEntity::class,
         SalaryEntity::class, RawNotificationEntity::class, LimitAlertEntity::class, AccountEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
@@ -44,7 +44,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "finanzas.db").addMigrations(MIGRATION_3_4).build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "finanzas.db").addMigrations(MIGRATION_3_4, MIGRATION_4_5).build()
     }
 }
 
@@ -62,5 +62,29 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         }
         // "Otros" sigue al final.
         if (before != null) db.execSQL("UPDATE categories SET sortOrder = ? WHERE name = 'Otros'", arrayOf(order))
+    }
+}
+
+/**
+ * v5: «Combustible» (gasolineras) se separa de «Transporte», que pasa a ser transporte público con icono de autobús.
+ * Combustible va justo detrás de Transporte; el icono de Transporte solo cambia si el usuario no lo había cambiado.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        val exists = db.query("SELECT 1 FROM categories WHERE name = 'Combustible'").use { it.moveToFirst() }
+        if (!exists) {
+            val transport = db.query("SELECT sortOrder FROM categories WHERE name = 'Transporte'").use { if (it.moveToFirst()) it.getInt(0) else null }
+            val order = if (transport != null) {
+                db.execSQL("UPDATE categories SET sortOrder = sortOrder + 1 WHERE sortOrder > ?", arrayOf(transport))
+                transport + 1
+            } else {
+                // Sin «Transporte» (renombrada): antes de «Otros», o al final.
+                val otros = db.query("SELECT sortOrder FROM categories WHERE name = 'Otros'").use { if (it.moveToFirst()) it.getInt(0) else null }
+                if (otros != null) { db.execSQL("UPDATE categories SET sortOrder = sortOrder + 1 WHERE sortOrder >= ?", arrayOf(otros)); otros }
+                else db.query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM categories").use { it.moveToFirst(); it.getInt(0) }
+            }
+            db.execSQL("INSERT INTO categories (name, iconKey, sortOrder, archived) VALUES ('Combustible', 'LocalGasStation', ?, 0)", arrayOf(order))
+        }
+        db.execSQL("UPDATE categories SET iconKey = 'DirectionsBus' WHERE name = 'Transporte' AND iconKey = 'LocalGasStation'")
     }
 }

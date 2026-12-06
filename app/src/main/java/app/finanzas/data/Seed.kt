@@ -7,7 +7,8 @@ object Seed {
     fun categories(): List<CategoryEntity> = listOf(
         "Supermercado" to "ShoppingCart",
         "Comer fuera" to "Restaurant",
-        "Transporte" to "LocalGasStation",
+        "Transporte" to "DirectionsBus",
+        "Combustible" to "LocalGasStation",
         "Hogar" to "Home",
         "Ocio" to "Celebration",
         "Compras" to "ShoppingBag",

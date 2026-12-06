@@ -49,7 +49,8 @@ class MovementRepositoryTest {
 
     @Test
     fun categorySuggestionUsesWhatTheUserTaughtThenKeywords() = runTest {
-        assertEquals(cat("Transporte"), db.suggestCategory("Gasolina"))
+        assertEquals(cat("Combustible"), db.suggestCategory("Gasolina"))
+        assertEquals(cat("Transporte"), db.suggestCategory("Metro"))
         assertEquals(cat("Otros"), db.suggestCategory("Textil Marina"))
         assertEquals(cat("Otros"), db.suggestCategory(""))
         // Al guardar a mano con una categoría, se aprende para ese concepto.

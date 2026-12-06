@@ -10,14 +10,14 @@ class KeywordsTest {
         assertEquals("Comer fuera", keywordCategory("Cena con Ana"))
         assertEquals("Comer fuera", keywordCategory("STARBUCKS 0123"))
         assertEquals("Supermercado", keywordCategory("pan"))
-        assertEquals("Transporte", keywordCategory("Repsol"))
+        assertEquals("Combustible", keywordCategory("Repsol"))
         assertEquals("Otros", keywordCategory("lavadora"))
     }
 
     @Test
     fun realMerchantsOfTheUser() {
-        assertEquals("Transporte", keywordCategory("Ballenoil"))
-        assertEquals("Transporte", keywordCategory("BALLENOIL CIUDAD CALLE MAYOR"))
+        assertEquals("Combustible", keywordCategory("Ballenoil"))
+        assertEquals("Combustible", keywordCategory("BALLENOIL CIUDAD CALLE MAYOR"))
         assertEquals("Compras", keywordCategory("La Perla Bisuteria"))
         assertEquals("Ropa", keywordCategory("Textil Marina Lencería y Hogar"))
         assertEquals("Comer fuera", keywordCategory("El Horno Pan y Café"))
@@ -28,7 +28,8 @@ class KeywordsTest {
         val expected = mapOf(
             "Supermercado" to listOf("MERCADONA 1234", "Lidl", "DIA %", "Consum", "Masymas", "Hipercor", "Supercor", "Ahorramas", "BonArea", "Panaderia Paco", "Fruteria Lola", "Carniceria"),
             "Comer fuera" to listOf("Glovo", "Just Eat", "Uber Eats", "Burger King", "100 Montaditos", "Cerveceria El Puerto", "Heladeria", "Foster's Hollywood", "Domino's Pizza", "Granier", "Taperia"),
-            "Transporte" to listOf("Plenoil", "PETROPRIX", "Shell", "BP OIL", "Gasolinera Low Cost", "Estacion de servicio", "ALSA", "Cabify", "BlaBlaCar", "Renfe", "ITV", "Taller Martinez", "Lavado coche"),
+            "Combustible" to listOf("Plenoil", "PETROPRIX", "Shell", "BP OIL", "Gasolinera Low Cost", "Estacion de servicio", "Cepsa", "Galp", "Gasolina"),
+            "Transporte" to listOf("ALSA", "Autobus urbano", "Bus", "Metro Valencia", "Metrovalencia", "TRAM d Alacant", "Tranvia", "Cercanias", "Renfe", "Cabify", "Taxi", "BlaBlaCar", "Bono transporte", "ITV", "Taller Martinez", "Lavado coche"),
             "Ocio" to listOf("Cinesa", "Yelmo Cines", "Ticketmaster", "Nintendo"),
             "Viajes" to listOf("Booking.com", "Airbnb", "Hotel Sol", "Ryanair", "VUELING AIRLINES", "Iberia", "easyJet", "AENA Aeropuerto", "Europcar", "Goldcar", "Hostal Pepa"),
             "Mascotas" to listOf("Kiwoko", "Tiendanimal", "Clinica Veterinaria Sur", "Zooplus", "Piensos Garcia"),

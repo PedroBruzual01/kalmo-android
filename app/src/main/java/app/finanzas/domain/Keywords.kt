@@ -24,10 +24,14 @@ private val KEYWORDS: List<Pair<String, Regex>> = listOf(
         "booking|airbnb|hotel|hostal|ryanair|vueling|\\biberia\\b|easyjet|aeropuerto|\\baena\\b|europcar|goldcar|\\bsixt\\b|hertz|\\bavis\\b|" +
             "rent ?a ?car|edreams|\\bviaje|camping",
     ),
+    "Combustible" to Regex(
+        "gasolin|gasoil|diesel|carburante|combustible|surtidor|ballenoil|plenoil|petroprix|\\bshell\\b|\\bbp\\b|repsol|cepsa|galp|\\besso\\b|" +
+            "petronor|estacion de servicio",
+    ),
+    // Transporte público y desplazamientos; también los gastos del coche que no son combustible.
     "Transporte" to Regex(
-        "gasolin|ballenoil|plenoil|petroprix|\\bshell\\b|\\bbp\\b|repsol|cepsa|galp|\\besso\\b|petronor|estacion de servicio|parking|aparcamiento|" +
-            "\\bbus\\b|autobus|\\bmetro\\b|taxi|\\buber\\b|cabify|\\bbolt\\b|blablacar|\\btren\\b|renfe|ouigo|iryo|\\balsa\\b|peaje|autopista|\\bitv\\b|" +
-            "taller|neumatic|\\blavado\\b|autolavado|recambio",
+        "\\bbus\\b|autobus|\\bmetro|\\btram\\b|tranvia|cercanias|transporte|taxi|\\buber\\b|cabify|\\bbolt\\b|blablacar|\\btren\\b|renfe|ouigo|iryo|" +
+            "\\balsa\\b|\\bemt\\b|\\btmb\\b|parking|aparcamiento|peaje|autopista|\\bitv\\b|taller|neumatic|\\blavado\\b|autolavado|recambio",
     ),
     "Ocio" to Regex("cine|cinesa|yelmo|copas|concierto|entradas|ticketmaster|juego|teatro|museo|steam|playstation|nintendo|xbox|bolera|karaoke|discoteca"),
     "Ropa" to Regex(

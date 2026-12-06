@@ -60,11 +60,11 @@ class DatabaseTest {
     }
 
     @Test
-    fun seedCreatesThirteenCategoriesInOrder() = runTest {
+    fun seedCreatesFourteenCategoriesInOrder() = runTest {
         Seed.populate(db)
         val cats = db.categories().observeAll().first()
         assertEquals(
-            listOf("Supermercado", "Comer fuera", "Transporte", "Hogar", "Ocio", "Compras",
+            listOf("Supermercado", "Comer fuera", "Transporte", "Combustible", "Hogar", "Ocio", "Compras",
                 "Salud y deporte", "Suscripciones", "Regalos", "Ropa", "Mascotas", "Viajes", "Otros"),
             cats.map { it.name },
         )
