@@ -31,6 +31,12 @@ import app.finanzas.ui.components.SectionLabel
 import app.finanzas.ui.components.dayTitle
 import app.finanzas.ui.home.localDate
 import app.finanzas.ui.theme.Calma
+import app.finanzas.ui.theme.Numbers
+import app.finanzas.domain.Kind
+import app.finanzas.domain.Status
+import app.finanzas.domain.formatEuros
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import java.time.LocalDate
 
 @Composable
@@ -61,7 +67,11 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
         }
         byDay.forEach { (day, ms) ->
             item(key = day.toString()) {
-                SectionLabel(dayTitle(day, today), Modifier.padding(top = 8.dp, bottom = 4.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
+                    SectionLabel(dayTitle(day, today), Modifier.weight(1f))
+                    val spent = daySpent(ms)
+                    if (spent > 0) Text(formatEuros(-spent), style = Numbers.merge(MaterialTheme.typography.labelMedium), color = Calma.muted)
+                }
                 CalmaCard {
                     ms.forEachIndexed { i, m ->
                         val cat = m.categoryId?.let { categories[it] }
@@ -72,3 +82,6 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
         }
     }
 }
+
+/** Lo gastado en un día: sus gastos, pendientes incluidos (el dinero ya salió); sin descartados, traspasos ni ingresos. */
+fun daySpent(ms: List<MovementEntity>): Long = ms.filter { it.kind == Kind.EXPENSE && it.status != Status.DISCARDED }.sumOf { it.amountCents }
