@@ -45,6 +45,18 @@ class MovementRepositoryTest {
     }
 
     @Test
+    fun anUnidentifiedAmountCanBeMarkedAsASentBizum() = runTest {
+        val id = db.movements().insertIgnore(movement(amountCents = 2046, status = Status.PENDING, merchant = "Sin identificar").copy(source = Source.BALANCE, account = Account.REVOLUT))
+        MovementRepository(db).markAsBizum(id)
+        val m = db.movements().get(id)!!
+        assertEquals(Method.BIZUM, m.method)
+        assertEquals("Bizum enviado", m.merchant)
+        assertEquals(Status.CONFIRMED, m.status)
+        assertEquals(cat("Otros"), m.categoryId)
+        assertEquals(Account.REVOLUT, m.account)
+    }
+
+    @Test
     fun manualIncomeGoesToSavingsWithoutCategory() = runTest {
         MovementRepository(db).addManual("Venta Wallapop", 4000, Method.BIZUM, cat("Compras"), Kind.INCOME)
         val m = db.movements().all().single()

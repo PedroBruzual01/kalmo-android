@@ -67,6 +67,12 @@ class MovementRepository(private val db: AppDatabase) {
         }
     }
 
+    /** Un gasto sin identificar (descuadre de saldo) era un Bizum enviado: queda confirmado en «Otros»; se puede editar después. */
+    suspend fun markAsBizum(id: Long) {
+        val m = db.movements().get(id) ?: return
+        db.movements().update(m.copy(method = Method.BIZUM, merchant = "Bizum enviado", status = Status.CONFIRMED, categoryId = m.categoryId ?: db.categories().findByName("Otros")?.id))
+    }
+
     /** "No es un gasto": se conserva marcado como descartado para no volver a capturarlo. */
     suspend fun discard(id: Long) {
         val m = db.movements().get(id) ?: return

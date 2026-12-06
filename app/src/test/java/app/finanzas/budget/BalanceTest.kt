@@ -11,6 +11,7 @@ import app.finanzas.capture.Parsers
 import app.finanzas.domain.Account
 import app.finanzas.domain.Direction
 import app.finanzas.domain.Kind
+import app.finanzas.domain.Source
 import app.finanzas.domain.Status
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -85,6 +86,85 @@ class BalanceFromNoticesTest {
         val p = CapturePipeline(db, Silent(), Parsers::parse)
         p.onNotification(Parsers.WALLET, "ZARA", "20,00 € con Sabadell Visa ••1234", t0, "0|w|1001|1|1|1")
         assertNull(db.accounts().all().first { it.key == Account.SABADELL }.balanceCents)
+        db.close()
+    }
+}
+
+private class Recorder : Notifier {
+    val missing = mutableListOf<Pair<Long, String>>()
+    var incomes = 0
+    var payments = 0
+    override suspend fun paymentCaptured(m: MovementEntity) { payments++ }
+    override suspend fun incomeCaptured(m: MovementEntity) { incomes++ }
+    override suspend fun unexplained(m: MovementEntity, accountName: String) { missing += m.amountCents to accountName }
+    override fun cancel(movementId: Long) {}
+}
+
+/** El saldo que trae un aviso no cuadra con lo apuntado: algo se movió sin aviso (p. ej. un Bizum enviado). */
+@RunWith(RobolectricTestRunner::class)
+class BalanceMismatchTest {
+    private val t0 = Instant.parse("2026-12-06T10:00:00Z")
+    private fun revolutPay(merchant: String, spent: String, balance: String, at: Instant, id: Int) =
+        Triple(merchant, "💳 Has gastado $spent €\nSaldo de EUR: $balance €", at) to "0|r|0|t$id|1|$id"
+
+    @Test
+    fun missingMoneyBecomesAPendingUnidentifiedExpenseAndAnAlert() = runTest {
+        val db = testDb(); Seed.populate(db)
+        val n = Recorder()
+        val p = CapturePipeline(db, n, Parsers::parse)
+        for ((t, key) in listOf(
+            revolutPay("Bar Pepe", "2", "100,00", t0, 1),
+            // Entre medias salió un Bizum de 20,46 € sin aviso: el saldo siguiente baja 22,46 €, no 2 €.
+            revolutPay("Bar Pepe", "2", "77,54", t0.plusSeconds(3600), 2),
+        )) p.onNotification(Parsers.REVOLUT, t.first, t.second, t.third, key)
+
+        val unknown = db.movements().all().single { it.source == Source.BALANCE }
+        assertEquals(2046L, unknown.amountCents)
+        assertEquals(Kind.EXPENSE, unknown.kind)
+        assertEquals(Status.PENDING, unknown.status)
+        assertEquals(Account.REVOLUT, unknown.account)
+        assertEquals(listOf(2046L to "Revolut"), n.missing)
+        // El saldo mostrado es el del banco, sin restar dos veces.
+        assertEquals(7754L, accountBalances(db.accounts().all(), db.movements().all()).single { it.key == Account.REVOLUT }.cents)
+        db.close()
+    }
+
+    @Test
+    fun extraMoneyBecomesAPendingIncomeToClassify() = runTest {
+        val db = testDb(); Seed.populate(db)
+        val n = Recorder()
+        val p = CapturePipeline(db, n, Parsers::parse)
+        p.onNotification(Parsers.REVOLUT, "Bar", "💳 Has gastado 2 €\nSaldo de EUR: 100,00 €", t0, "0|r|0|a|1|1")
+        p.onNotification(Parsers.REVOLUT, "Bar", "💳 Has gastado 2 €\nSaldo de EUR: 113,00 €", t0.plusSeconds(60), "0|r|0|b|1|2")
+        val extra = db.movements().all().single { it.source == Source.BALANCE }
+        assertEquals(1500L, extra.amountCents)
+        assertEquals(Kind.INCOME, extra.kind)
+        assertEquals(1, n.incomes)
+        db.close()
+    }
+
+    @Test
+    fun aBalanceTheUserTypedIsCheckedByTheNextNotice() = runTest {
+        val db = testDb(); Seed.populate(db)
+        db.accounts().upsert(db.accounts().all().first { it.key == Account.REVOLUT }.copy(balanceCents = 10000, balanceAt = t0))
+        val n = Recorder()
+        val p = CapturePipeline(db, n, Parsers::parse)
+        p.onNotification(Parsers.REVOLUT, "Bar", "💳 Has gastado 2 €\nSaldo de EUR: 98,00 €", t0.plusSeconds(60), "0|r|0|a|1|1")
+        assertEquals(emptyList<Pair<Long, String>>(), n.missing)
+        assertEquals(1, db.movements().all().size)
+        db.close()
+    }
+
+    @Test
+    fun republishedOrRepeatedNoticesNeverRaiseAMismatch() = runTest {
+        val db = testDb(); Seed.populate(db)
+        val n = Recorder()
+        val p = CapturePipeline(db, n, Parsers::parse)
+        val a = revolutPay("Bar", "2", "100,00", t0, 1)
+        val b = revolutPay("Bar", "3", "97,00", t0.plusSeconds(60), 2)
+        for ((t, key) in listOf(a, b, a, b, a)) p.onNotification(Parsers.REVOLUT, t.first, t.second, t.third, key)
+        assertEquals(emptyList<Pair<Long, String>>(), n.missing)
+        assertEquals(2, db.movements().all().size)
         db.close()
     }
 }

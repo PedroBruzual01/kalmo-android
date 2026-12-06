@@ -24,6 +24,8 @@ class ActionReceiver : BroadcastReceiver() {
                     LATER -> Unit // sigue pendiente; aparecerá en el repaso
                     INCOME_EXTRA -> container.movements.classifyIncome(id, IncomeChoice.EXTRA_TO_SAVINGS, null)
                     INCOME_IGNORE -> container.movements.classifyIncome(id, IncomeChoice.IGNORE, null)
+                    WAS_BIZUM -> container.movements.markAsBizum(id)
+                    NOT_EXPENSE -> container.movements.discard(id)
                     CLOSE_DAY -> {
                         container.closeDay()
                         NotificationManagerCompat.from(context).cancel(REVIEW_NOTIFICATION_ID)
@@ -42,6 +44,8 @@ class ActionReceiver : BroadcastReceiver() {
         const val LATER = "app.finanzas.LATER"
         const val INCOME_EXTRA = "app.finanzas.INCOME_EXTRA"
         const val INCOME_IGNORE = "app.finanzas.INCOME_IGNORE"
+        const val WAS_BIZUM = "app.finanzas.WAS_BIZUM"
+        const val NOT_EXPENSE = "app.finanzas.NOT_EXPENSE"
         const val CLOSE_DAY = "app.finanzas.CLOSE_DAY"
         const val EXTRA_ID = "id"
         const val REVIEW_NOTIFICATION_ID = Int.MAX_VALUE - 1

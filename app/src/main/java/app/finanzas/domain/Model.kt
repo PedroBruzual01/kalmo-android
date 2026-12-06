@@ -17,8 +17,11 @@ object Account {
     const val CASH = "CASH"
 }
 
-/** De dónde salió el dato: una notificación concreta o el registro manual. BANK = app de banco leída por el lector genérico. */
-enum class Source { WALLET, REVOLUT, SABADELL, MANUAL, BANK }
+/**
+ * De dónde salió el dato: una notificación concreta o el registro manual. BANK = app de banco leída por el lector genérico.
+ * BALANCE = dinero que falta o sobra según el saldo de un aviso, sin aviso propio (p. ej. un Bizum enviado).
+ */
+enum class Source { WALLET, REVOLUT, SABADELL, MANUAL, BANK, BALANCE }
 
 /** PENDING = capturado pero sin revisar; cuenta igualmente en "te quedan" porque el dinero ya salió. */
 enum class Status { PENDING, CONFIRMED, DISCARDED }

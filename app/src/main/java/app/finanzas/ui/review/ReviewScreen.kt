@@ -25,6 +25,7 @@ import app.finanzas.budget.IncomeChoice
 import app.finanzas.data.CategoryEntity
 import app.finanzas.data.MovementEntity
 import app.finanzas.domain.Kind
+import app.finanzas.domain.Source
 import app.finanzas.domain.Method
 import app.finanzas.domain.formatEuros
 import app.finanzas.capture.accountLabel
@@ -103,6 +104,14 @@ private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>
                 PrimaryButton("Extra al ahorro", { container.change { movements.classifyIncome(m.id, IncomeChoice.EXTRA_TO_SAVINGS, null) } }, Modifier.weight(1f))
                 SecondaryButton("Devolución", { onEdit(m, Kind.REFUND) })
                 SecondaryButton("Ignorar", { container.change { movements.classifyIncome(m.id, IncomeChoice.IGNORE, null) } })
+            }
+        } else if (m.source == Source.BALANCE) {
+            // Dinero que falta según el saldo del banco y del que no hubo aviso.
+            Text("Salió de ${accountLabel(m.account, accounts)} sin aviso. ¿Qué fue?", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton("Fue un Bizum", { container.change { movements.markAsBizum(m.id) } }, Modifier.weight(1f))
+                SecondaryButton("Otro gasto", { onEdit(m, null) })
+                SecondaryButton("No es gasto", { container.change { movements.discard(m.id) } })
             }
         } else {
             val cat = m.categoryId?.let { categories[it] }?.name ?: "Elegir categoría"

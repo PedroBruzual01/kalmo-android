@@ -76,6 +76,8 @@ class RealDayCaptureTest {
         )
         assertEquals(setOf(Account.REVOLUT), db.movements().all().map { it.account }.toSet())
         assertEquals(4, notifier.payments)
+        // Los saldos de los avisos cuadran con lo apuntado: ni descuadres ni falsos avisos, y el saldo es el del último aviso.
+        assertEquals(147916L, app.finanzas.budget.accountBalances(db.accounts().all(), db.movements().all()).single().cents)
         db.close()
     }
 

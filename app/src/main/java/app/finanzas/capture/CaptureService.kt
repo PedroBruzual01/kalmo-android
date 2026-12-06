@@ -19,14 +19,21 @@ import java.time.Instant
 class CaptureService : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
-
-    /** Al (re)conectarse, procesa los avisos que siguen en el panel: los que llegaron mientras estaba desconectado. Repetidos no cuentan dos veces. */
-    override fun onListenerConnected() {
-        runCatching { activeNotifications }.getOrNull()?.forEach(::handle)
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        scope.launch { handle(sbn) }
     }
 
-    private fun handle(sbn: StatusBarNotification) {
+    /**
+     * Al (re)conectarse, procesa los avisos que siguen en el panel: los que llegaron mientras estaba desconectado.
+     * Repetidos no cuentan dos veces. Van de uno en uno y del más antiguo al más nuevo, para que la comparación
+     * con el saldo de cada aviso vea ya apuntado lo anterior.
+     */
+    override fun onListenerConnected() {
+        val pending = runCatching { activeNotifications }.getOrNull()?.sortedBy { it.postTime } ?: return
+        scope.launch { pending.forEach { runCatching { handle(it) } } }
+    }
+
+    private suspend fun handle(sbn: StatusBarNotification) {
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         val extras = n.extras
@@ -36,14 +43,11 @@ class CaptureService : NotificationListenerService() {
         // Android reutiliza la misma clave al actualizar un aviso: el contenido forma parte de la clave
         // para que una repetición idéntica no cuente dos veces y un pago nuevo bajo la misma clave sí cuente.
         val key = "${sbn.key}|${(title + text).hashCode()}"
-        val pipeline = (applicationContext as FinanzasApp).container.capture
         val container = (applicationContext as FinanzasApp).container
-        scope.launch {
-            // Las apps de banco que el usuario asignó a una cuenta también se vigilan.
-            if (!isWatched(sbn.packageName) && container.db.accounts().byPkg(sbn.packageName) == null) return@launch
-            pipeline.onNotification(sbn.packageName, title, text, Instant.ofEpochMilli(sbn.postTime), key)
-            container.afterChange()
-        }
+        // Las apps de banco que el usuario asignó a una cuenta también se vigilan.
+        if (!isWatched(sbn.packageName) && container.db.accounts().byPkg(sbn.packageName) == null) return
+        container.capture.onNotification(sbn.packageName, title, text, Instant.ofEpochMilli(sbn.postTime), key)
+        container.afterChange()
     }
 
     /** HyperOS puede desconectar el servicio; se pide volver a conectarlo. */

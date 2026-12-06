@@ -7,6 +7,7 @@ import app.finanzas.data.RawNotificationEntity
 import app.finanzas.data.suggestCategory
 import app.finanzas.domain.Direction
 import app.finanzas.domain.Kind
+import app.finanzas.domain.Method
 import app.finanzas.domain.ParsedEvent
 import app.finanzas.domain.Status
 import app.finanzas.domain.normalizeMerchant
@@ -25,6 +26,8 @@ typealias NotificationParser = (pkg: String, title: String, text: String, posted
 interface Notifier {
     suspend fun paymentCaptured(m: MovementEntity)
     suspend fun incomeCaptured(m: MovementEntity)
+    /** Falta dinero en una cuenta según su saldo y no hubo aviso del gasto (`m` es el gasto sin identificar). */
+    suspend fun unexplained(m: MovementEntity, accountName: String) {}
     fun cancel(movementId: Long)
 }
 
@@ -51,19 +54,56 @@ class CapturePipeline(
             parse(pkg, title, text, postedAt, key) ?: bank?.let { GenericParser.parse(title, text, postedAt, key) }
         }.getOrNull() ?: return@withLock
         val ev = parsed.copy(account = parsed.account ?: bank?.key ?: accountFromHint(parsed.accountHint))
-        // Si el banco dice el saldo, es la verdad más reciente para esa cuenta (los avisos antiguos republicados no la pisan).
-        if (ev.account != null && ev.balanceCents != null) db.accounts().updateBalanceIfNewer(ev.account, ev.balanceCents, ev.postedAt)
         // Wallet tiene un aviso por pago y lo republica o renombra más tarde: si ya se entendió, es el mismo pago.
         // Revolut no: reutiliza el mismo aviso de Android para pagos distintos.
         val seen = ev.source == Source.WALLET && db.rawNotifications().parsedCount(notice) > 0
         db.rawNotifications().markParsed(rawId)
-        if (seen || db.movements().byKey(key) != null) return@withLock
-
-        val recent = db.movements().recentCapturedSince(postedAt.minus(TRANSFER_WINDOW))
-        when (ev.direction) {
-            Direction.OUT -> onOutgoing(ev, recent)
-            Direction.IN -> onIncoming(ev, recent)
+        if (!seen && db.movements().byKey(key) == null) {
+            val recent = db.movements().recentCapturedSince(postedAt.minus(TRANSFER_WINDOW))
+            when (ev.direction) {
+                Direction.OUT -> onOutgoing(ev, recent)
+                Direction.IN -> onIncoming(ev, recent)
+            }
         }
+        // Después de apuntar el movimiento del propio aviso: así su importe ya cuenta al comparar con el saldo.
+        reconcile(ev)
+    }
+
+    /**
+     * Si el aviso trae el saldo, es la verdad más reciente de esa cuenta. Antes de guardarlo se compara con lo esperado
+     * (último saldo + lo apuntado desde entonces): si falta o sobra dinero, algo se movió sin aviso (p. ej. un Bizum enviado)
+     * y se deja pendiente para que el usuario diga qué fue. Los avisos antiguos republicados no comparan ni pisan nada.
+     */
+    private suspend fun reconcile(ev: ParsedEvent) {
+        val key = ev.account ?: return
+        val real = ev.balanceCents ?: return
+        val acc = db.accounts().all().firstOrNull { it.key == key } ?: return
+        val since = acc.balanceAt
+        if (since != null && !ev.postedAt.isAfter(since)) return
+        if (acc.balanceCents != null && since != null) {
+            val moved = db.movements().all()
+                .filter { it.account == key && it.status != Status.DISCARDED && it.occurredAt > since && it.occurredAt <= ev.postedAt }
+                .sumOf { if (it.direction == Direction.IN) it.amountCents else -it.amountCents }
+            val diff = real - (acc.balanceCents + moved)
+            if (diff != 0L) recordUnexplained(acc.key, acc.name, diff, ev.postedAt)
+        }
+        db.accounts().updateBalanceIfNewer(key, real, ev.postedAt)
+    }
+
+    private suspend fun recordUnexplained(account: String, accountName: String, diff: Long, at: Instant) {
+        val out = diff < 0
+        val id = db.movements().insertIgnore(
+            MovementEntity(
+                amountCents = kotlin.math.abs(diff), kind = if (out) Kind.EXPENSE else Kind.INCOME, status = Status.PENDING,
+                categoryId = null, merchant = if (out) "Sin identificar" else "Dinero sin identificar", note = null,
+                method = Method.TRANSFER, account = account, source = Source.BALANCE,
+                // En el mismo instante que el saldo nuevo: ya está dentro de él, no se resta otra vez.
+                occurredAt = at, notificationKey = null, transferPairId = null,
+            ),
+        )
+        if (id <= 0) return
+        val m = db.movements().get(id)!!
+        if (out) notifier.unexplained(m, accountName) else if (!classifyIncome(m)) notifier.incomeCaptured(m)
     }
 
     private suspend fun onOutgoing(ev: ParsedEvent, recent: List<MovementEntity>) {

@@ -79,6 +79,23 @@ class PaymentNotifier(private val context: Context, private val db: AppDatabase)
         NotificationManagerCompat.from(context).notify(m.id.toInt(), n)
     }
 
+    override suspend fun unexplained(m: MovementEntity, accountName: String) {
+        if (!canNotify(context)) return
+        val n = NotificationCompat.Builder(context, Channels.CAPTURE)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Faltan ${formatEuros(m.amountCents)} en $accountName")
+            .setContentText("Salieron sin aviso. ¿Qué fue?")
+            .setContentIntent(openAppIntent(context, m.id.toInt()) { putExtra(Extras.OPEN, Extras.OPEN_REVIEW) })
+            .addAction(0, "Fue un Bizum", ActionReceiver.intent(context, ActionReceiver.WAS_BIZUM, m.id))
+            .addAction(0, "Otro gasto", openAppIntent(context, -m.id.toInt()) { putExtra(Extras.MOVEMENT_ID, m.id) })
+            .addAction(0, "No es un gasto", ActionReceiver.intent(context, ActionReceiver.NOT_EXPENSE, m.id))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .build()
+        @Suppress("MissingPermission")
+        NotificationManagerCompat.from(context).notify(m.id.toInt(), n)
+    }
+
     override suspend fun incomeCaptured(m: MovementEntity) {
         if (!canNotify(context)) return
         val n = NotificationCompat.Builder(context, Channels.CAPTURE)
