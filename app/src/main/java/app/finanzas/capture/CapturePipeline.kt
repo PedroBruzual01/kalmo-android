@@ -51,6 +51,8 @@ class CapturePipeline(
             parse(pkg, title, text, postedAt, key) ?: bank?.let { GenericParser.parse(title, text, postedAt, key) }
         }.getOrNull() ?: return@withLock
         val ev = parsed.copy(account = parsed.account ?: bank?.key ?: accountFromHint(parsed.accountHint))
+        // Si el banco dice el saldo, es la verdad más reciente para esa cuenta (los avisos antiguos republicados no la pisan).
+        if (ev.account != null && ev.balanceCents != null) db.accounts().updateBalanceIfNewer(ev.account, ev.balanceCents, ev.postedAt)
         // Wallet tiene un aviso por pago y lo republica o renombra más tarde: si ya se entendió, es el mismo pago.
         // Revolut no: reutiliza el mismo aviso de Android para pagos distintos.
         val seen = ev.source == Source.WALLET && db.rawNotifications().parsedCount(notice) > 0

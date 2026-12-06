@@ -54,6 +54,9 @@ data class AccountEntity(
     /** Aquí llega la nómina. */
     @ColumnInfo(defaultValue = "0") val salary: Boolean = false,
     @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
+    /** Saldo conocido y cuándo: lo escribe el usuario o lo dice un aviso del banco. Lo que se mueve después se suma o resta. */
+    val balanceCents: Long? = null,
+    val balanceAt: Instant? = null,
 )
 
 @Entity(tableName = "categories")

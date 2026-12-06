@@ -126,6 +126,9 @@ interface AccountDao {
     @Query("SELECT COUNT(*) FROM movements WHERE account = :key") suspend fun usage(key: String): Int
     /** Solo una cuenta recibe la nómina. */
     @Query("UPDATE accounts SET salary = (`key` = :key)") suspend fun setSalary(key: String)
+    /** El saldo que dice un aviso solo cuenta si es más reciente que el que ya hay. */
+    @Query("UPDATE accounts SET balanceCents = :cents, balanceAt = :at WHERE `key` = :key AND (balanceAt IS NULL OR balanceAt < :at)")
+    suspend fun updateBalanceIfNewer(key: String, cents: Long, at: Instant)
 }
 
 @Dao

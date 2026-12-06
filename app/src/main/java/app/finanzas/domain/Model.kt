@@ -41,4 +41,6 @@ data class ParsedEvent(
     val accountHint: String? = null,
     /** Leído por el lector genérico: puede estar mal, se marca para revisarlo. */
     val approximate: Boolean = false,
+    /** Saldo de la cuenta tras este movimiento, si el aviso lo dice ("Saldo de EUR: 1.525,96 €"). */
+    val balanceCents: Long? = null,
 )

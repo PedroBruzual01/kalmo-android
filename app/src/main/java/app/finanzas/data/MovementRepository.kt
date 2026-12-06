@@ -40,13 +40,16 @@ class MovementRepository(private val db: AppDatabase) {
      * Guarda un gasto o ingreso escrito a mano. Un ingreso manual va al ahorro por defecto, como los extras.
      * La categoría elegida para un gasto se recuerda para ese concepto (la próxima vez se sugiere sola).
      */
-    suspend fun addManual(name: String, amountCents: Long, method: Method, categoryId: Long?, kind: Kind, at: Instant = Instant.now()) {
+    suspend fun addManual(
+        name: String, amountCents: Long, method: Method, categoryId: Long?, kind: Kind, at: Instant = Instant.now(),
+        account: String? = if (method == Method.CASH) Account.CASH else null,
+    ) {
         val category = if (kind == Kind.EXPENSE) categoryId else null
         db.movements().insertIgnore(
             MovementEntity(
                 amountCents = amountCents, kind = kind, status = Status.CONFIRMED, categoryId = category,
                 merchant = name.trim().ifEmpty { if (kind == Kind.INCOME) "Ingreso" else "Gasto" }, note = null, method = method,
-                account = if (method == Method.CASH) Account.CASH else null,
+                account = account,
                 source = Source.MANUAL, occurredAt = at, notificationKey = null, transferPairId = null,
                 incomeType = if (kind == Kind.INCOME) IncomeType.EXTRA_SAVED else null,
             ),

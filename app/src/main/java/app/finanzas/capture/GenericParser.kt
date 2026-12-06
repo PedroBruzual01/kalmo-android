@@ -4,6 +4,7 @@ import app.finanzas.domain.Direction
 import app.finanzas.domain.Method
 import app.finanzas.domain.ParsedEvent
 import app.finanzas.domain.Source
+import app.finanzas.domain.balanceInText
 import app.finanzas.domain.parseEuroAmount
 import app.finanzas.domain.stripAccents
 import java.time.Instant
@@ -45,6 +46,6 @@ object GenericParser {
         val who = counterpart.find(sentence.substring(m.range.last + 1))
             ?.takeIf { (it.groupValues[1] == "de") == (direction == Direction.IN) }
             ?.groupValues?.get(2)?.trim()?.take(40)?.ifBlank { null }
-        return ParsedEvent(Source.BANK, null, direction, cents, who, method, false, postedAt, key, approximate = true)
+        return ParsedEvent(Source.BANK, null, direction, cents, who, method, false, postedAt, key, approximate = true, balanceCents = balanceInText(full))
     }
 }

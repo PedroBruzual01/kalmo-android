@@ -68,3 +68,23 @@ class ParsersTest {
         const val REVOLUT = "com.revolut.revolut"
     }
 }
+
+class BalanceInNoticesTest {
+    private val at = Instant.parse("2026-12-05T10:00:00Z")
+
+    @Test
+    fun revolutNoticeCarriesTheBalance() {
+        val ev = Parsers.parse(ParsersTest.REVOLUT, "Textil Marina", "🛍 Has gastado 10 €\nSaldo de EUR: 1.515,96 €", at, "k")!!
+        assertEquals(1000L, ev.amountCents)
+        assertEquals(151596L, ev.balanceCents)
+        assertNull(Parsers.parse(ParsersTest.WALLET, "TEXTIL MARINA", "10,00 € con Revolut Visa ••4242", at, "k")!!.balanceCents)
+    }
+
+    @Test
+    fun genericBankNoticeCarriesTheBalance() {
+        val ev = GenericParser.parse("Pago", "Has pagado 6,80 € en EL HORNO\nSaldo disponible: 1.509,16 €", at, "k")!!
+        assertEquals(680L, ev.amountCents)
+        assertEquals(150916L, ev.balanceCents)
+        assertNull(GenericParser.parse("Compra", "Compra de 12,50 € en MERCADONA", at, "k")!!.balanceCents)
+    }
+}

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -72,8 +74,9 @@ fun HomeScreen(
                 }
             }
         }
-        item { Hero(state, Modifier.appear(0)) }
-        if (state.pending.isNotEmpty()) item { PendingCard(state.pending, onReview, Modifier.appear(1).animateItem()) }
+        item { BalanceCard(state, onSettings, Modifier.appear(0)) }
+        item { Hero(state, Modifier.appear(1)) }
+        if (state.pending.isNotEmpty()) item { PendingCard(state.pending, onReview, Modifier.appear(2).animateItem()) }
         state.warnings.forEach { w ->
             item {
                 Text(
@@ -83,14 +86,14 @@ fun HomeScreen(
             }
         }
         item {
-            Row(Modifier.appear(2), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.appear(3), verticalAlignment = Alignment.Bottom) {
                 Text("Hoy", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 val todaySpent = state.today.filter { it.kind == Kind.EXPENSE }.sumOf { it.amountCents }
                 Text(formatEuros(-todaySpent), style = Numbers.merge(MaterialTheme.typography.bodyMedium), color = Calma.muted)
             }
         }
         item {
-            CalmaCard(Modifier.appear(3).animateContentSize()) {
+            CalmaCard(Modifier.appear(4).animateContentSize()) {
                 if (state.today.isEmpty()) {
                     Text("Aún no hay movimientos hoy.", Modifier.padding(vertical = 16.dp), color = Calma.muted, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -140,5 +143,41 @@ private fun PendingCard(pending: List<MovementEntity>, onReview: () -> Unit, mod
                 colors = ButtonDefaults.buttonColors(containerColor = Calma.accent),
             ) { Text("Revisar", fontWeight = FontWeight.SemiBold) }
         }
+    }
+}
+
+/** Saldo total de las cuentas, en grande, y el de cada una debajo. Sin saldos puestos, invita a ponerlos. */
+@Composable
+private fun BalanceCard(state: HomeState, onSetUp: () -> Unit, modifier: Modifier = Modifier) {
+    if (state.balances.isEmpty()) {
+        CalmaCard(modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onSetUp)) {
+            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CategoryIcon("AccountBalance")
+                Column(Modifier.weight(1f)) {
+                    Text("Añade el saldo de tus cuentas", style = MaterialTheme.typography.titleSmall)
+                    Text("Ajustes → Cuentas y bancos", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+                }
+            }
+        }
+        return
+    }
+    CalmaCard(modifier, padding = 24.dp) {
+        Spacer(Modifier.height(18.dp))
+        Text("Saldo total", style = MaterialTheme.typography.bodyMedium, color = Calma.muted)
+        AnimatedEuros(
+            state.totalCents,
+            style = Numbers.merge(MaterialTheme.typography.displayMedium),
+            color = if (state.totalCents < 0) Calma.warnText else Calma.ink,
+        )
+        Spacer(Modifier.height(10.dp))
+        state.balances.forEachIndexed { i, b ->
+            if (i > 0) HorizontalDivider(color = Calma.line)
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CategoryIcon("AccountBalance", size = 32.dp)
+                Text(b.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                AnimatedEuros(b.cents, style = Numbers.merge(MaterialTheme.typography.titleSmall), color = if (b.cents < 0) Calma.warnText else Calma.ink)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
     }
 }

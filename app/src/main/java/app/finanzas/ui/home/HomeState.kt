@@ -7,6 +7,9 @@ import app.finanzas.budget.currentCycle
 import app.finanzas.budget.limitProgress
 import app.finanzas.budget.spentByCategory
 import app.finanzas.budget.summarize
+import app.finanzas.budget.AccountBalance
+import app.finanzas.budget.accountBalances
+import app.finanzas.data.AccountEntity
 import app.finanzas.data.CategoryEntity
 import app.finanzas.data.CategoryLimitEntity
 import app.finanzas.data.FixedExpenseEntity
@@ -29,6 +32,7 @@ data class HomeInputs(
     val salaryApproxCents: Long,
     val today: LocalDate,
     val zone: ZoneId = ZoneId.systemDefault(),
+    val accounts: List<AccountEntity> = emptyList(),
 )
 
 data class HomeState(
@@ -37,7 +41,11 @@ data class HomeState(
     val pending: List<MovementEntity>,
     val today: List<MovementEntity>,
     val warnings: List<String>,
-)
+    /** Saldo de cada cuenta con saldo conocido; vacío si el usuario aún no ha puesto ninguno. */
+    val balances: List<AccountBalance> = emptyList(),
+) {
+    val totalCents: Long get() = balances.sumOf { it.cents }
+}
 
 fun MovementEntity.localDate(zone: ZoneId = ZoneId.systemDefault()): LocalDate = occurredAt.atZone(zone).toLocalDate()
 
@@ -70,5 +78,6 @@ fun buildHomeState(i: HomeInputs): HomeState {
         today = i.movements.filter { it.localDate(i.zone) == i.today && it.status != Status.DISCARDED && it.kind != Kind.TRANSFER }
             .sortedByDescending { it.occurredAt },
         warnings = warnings,
+        balances = accountBalances(i.accounts, i.movements),
     )
 }

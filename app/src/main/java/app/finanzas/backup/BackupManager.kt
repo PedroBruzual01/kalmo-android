@@ -36,7 +36,7 @@ class BackupManager(private val db: AppDatabase) {
         put("piggies", JSONArray(db.piggyBanks().all().map { JSONObject().put("id", it.id).put("name", it.name).put("targetCents", it.targetCents).put("monthlyCents", it.monthlyCents).put("savedCents", it.savedCents).putOpt("dueMonth", it.dueMonth) }))
         put("limits", JSONArray(db.limits().all().map { JSONObject().put("categoryId", it.categoryId).put("limitCents", it.limitCents) }))
         put("salaries", JSONArray(db.salaries().all().map { JSONObject().put("date", it.date.toEpochDay()).put("amountCents", it.amountCents) }))
-        put("accounts", JSONArray(db.accounts().all().map { JSONObject().put("key", it.key).put("name", it.name).putOpt("pkg", it.pkg).put("salary", it.salary).put("sortOrder", it.sortOrder) }))
+        put("accounts", JSONArray(db.accounts().all().map { JSONObject().put("key", it.key).put("name", it.name).putOpt("pkg", it.pkg).put("salary", it.salary).put("sortOrder", it.sortOrder).putOpt("balanceCents", it.balanceCents).putOpt("balanceAt", it.balanceAt?.toEpochMilli()) }))
     }.toString().toByteArray(Charsets.UTF_8)
 
     /** Sustituye todos los datos por los de la copia. Todo o nada: si algo falla, no se toca nada. */
@@ -50,7 +50,7 @@ class BackupManager(private val db: AppDatabase) {
         val limits = o.getJSONArray("limits").objects().map { CategoryLimitEntity(it.getLong("categoryId"), it.getLong("limitCents")) }
         val salaries = o.getJSONArray("salaries").objects().map { SalaryEntity(LocalDate.ofEpochDay(it.getLong("date")), it.getLong("amountCents")) }
         // Copias anteriores a las cuentas configurables: se quedan las cuentas actuales.
-        val accounts = o.optJSONArray("accounts")?.objects()?.map { AccountEntity(it.getString("key"), it.getString("name"), it.optStringOrNull("pkg"), it.getBoolean("salary"), it.getInt("sortOrder")) }
+        val accounts = o.optJSONArray("accounts")?.objects()?.map { AccountEntity(it.getString("key"), it.getString("name"), it.optStringOrNull("pkg"), it.getBoolean("salary"), it.getInt("sortOrder"), it.optLongOrNull("balanceCents"), it.optLongOrNull("balanceAt")?.let(Instant::ofEpochMilli)) }
         db.withTransaction {
             db.movements().clear(); db.categories().clear(); db.merchantRules().clear(); db.fixedExpenses().clear()
             db.piggyBanks().clear(); db.limits().clear(); db.salaries().clear()

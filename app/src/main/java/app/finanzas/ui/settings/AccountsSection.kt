@@ -33,6 +33,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.finanzas.data.AccountEntity
 import app.finanzas.domain.Account
+import app.finanzas.entry.amountInputCents
+import app.finanzas.entry.isAmountInput
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import java.time.Instant
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.theme.Calma
 import kotlinx.coroutines.launch
@@ -79,6 +84,8 @@ private fun AccountDialog(account: AccountEntity, isNew: Boolean, onDismiss: () 
     var pkg by remember { mutableStateOf(account.pkg) }
     var salary by remember { mutableStateOf(account.salary) }
     var picking by remember { mutableStateOf(false) }
+    // Vacío = no se toca el saldo. Lo escrito pasa a ser el saldo de ahora; lo que se mueva después se suma o resta.
+    var balance by remember { mutableStateOf("") }
     val isCash = account.key == Account.CASH
 
     AlertDialog(
@@ -87,6 +94,11 @@ private fun AccountDialog(account: AccountEntity, isNew: Boolean, onDismiss: () 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nombre (como aparece en la tarjeta)") }, singleLine = true, shape = RoundedCornerShape(14.dp))
+                OutlinedTextField(
+                    balance, { if (isAmountInput(it)) balance = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Saldo actual (€)") }, placeholder = { Text("Déjalo vacío para no cambiarlo") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(14.dp),
+                )
                 if (!isCash) {
                     Column(Modifier.fillMaxWidth().clickable { picking = true }.padding(vertical = 6.dp)) {
                         Text("App del banco", style = MaterialTheme.typography.titleSmall)
@@ -106,7 +118,11 @@ private fun AccountDialog(account: AccountEntity, isNew: Boolean, onDismiss: () 
         confirmButton = {
             TextButton(enabled = name.isNotBlank(), onClick = {
                 scope.launch {
-                    c.db.accounts().upsert(account.copy(name = name.trim(), pkg = pkg, salary = salary))
+                    val cents = if (balance.any(Char::isDigit)) amountInputCents(balance) ?: 0L else null
+                    c.db.accounts().upsert(
+                        (c.db.accounts().all().firstOrNull { it.key == account.key } ?: account)
+                            .copy(name = name.trim(), pkg = pkg, salary = salary).let { if (cents != null) it.copy(balanceCents = cents, balanceAt = Instant.now()) else it },
+                    )
                     if (salary) c.db.accounts().setSalary(account.key)
                 }
                 onDismiss()

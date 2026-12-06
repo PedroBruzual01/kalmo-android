@@ -39,6 +39,12 @@ class MovementRepositoryTest {
     }
 
     @Test
+    fun manualEntryGoesToTheChosenAccount() = runTest {
+        MovementRepository(db).addManual("Bizum Ana", 2000, Method.BIZUM, cat("Otros"), Kind.EXPENSE, account = Account.SABADELL)
+        assertEquals(Account.SABADELL, db.movements().all().single().account)
+    }
+
+    @Test
     fun manualIncomeGoesToSavingsWithoutCategory() = runTest {
         MovementRepository(db).addManual("Venta Wallapop", 4000, Method.BIZUM, cat("Compras"), Kind.INCOME)
         val m = db.movements().all().single()

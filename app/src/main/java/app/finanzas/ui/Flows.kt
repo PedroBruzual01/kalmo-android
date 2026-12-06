@@ -2,6 +2,7 @@ package app.finanzas.ui
 
 import app.finanzas.AppContainer
 import app.finanzas.FinanzasApp
+import app.finanzas.data.AccountEntity
 import app.finanzas.data.CategoryEntity
 import app.finanzas.data.CategoryLimitEntity
 import app.finanzas.data.FixedExpenseEntity
@@ -25,7 +26,7 @@ fun AppContainer.homeState(): Flow<HomeState> = combine(
     listOf(
         db.movements().observeAll(), db.salaries().observeAll(), db.fixedExpenses().observeAll(),
         db.piggyBanks().observeAll(), db.limits().observeAll(), db.categories().observeAll(),
-        settings.savingsMonthlyCents, settings.salaryApproxCents,
+        settings.savingsMonthlyCents, settings.salaryApproxCents, db.accounts().observeAll(),
     ),
 ) { v ->
     buildHomeState(
@@ -39,6 +40,7 @@ fun AppContainer.homeState(): Flow<HomeState> = combine(
             savingsCents = v[6] as Long,
             salaryApproxCents = v[7] as Long,
             today = LocalDate.now(),
+            accounts = v[8] as List<AccountEntity>,
         ),
     )
 }

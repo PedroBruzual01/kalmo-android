@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.finanzas.data.suggestCategory
+import app.finanzas.domain.Account
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
 import app.finanzas.domain.formatEuros
@@ -71,6 +72,17 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
     // Mientras el usuario no elija una categoría, se sugiere a partir del concepto.
     var pickedByUser by rememberSaveable { mutableStateOf(false) }
     val categories by container.db.categories().observeAll().collectAsState(initial = emptyList())
+    val accounts by container.db.accounts().observeAll().collectAsState(initial = emptyList())
+    // De qué cuenta sale (o a cuál entra), para que su saldo cuadre. Efectivo va con el método efectivo; si no, la de la nómina.
+    var accountKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(method, accounts) {
+        val salaryKey = accounts.firstOrNull { it.salary }?.key ?: accounts.firstOrNull { it.key != Account.CASH }?.key
+        accountKey = when {
+            method == Method.CASH -> Account.CASH
+            accountKey == null || accountKey == Account.CASH -> salaryKey
+            else -> accountKey
+        }
+    }
     val cents = amountInputCents(amount)
     val amountFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -118,6 +130,12 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
                         FilterChip(method == m, { method = m }, label = { Text(label) }, colors = chipColors())
                     }
                 }
+                SectionLabel("Cuenta")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    accounts.forEach { a ->
+                        FilterChip(accountKey == a.key, { accountKey = a.key }, label = { Text(a.name) }, colors = chipColors())
+                    }
+                }
             }
             if (kind == Kind.EXPENSE) {
                 Column(Modifier.appear(4), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,7 +157,7 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
             enabled = cents != null, modifier = Modifier.fillMaxWidth().padding(20.dp),
             onClick = {
                 val c = cents ?: return@PrimaryButton
-                container.change { movements.addManual(concept, c, method, categoryId, kind) }
+                container.change { movements.addManual(concept, c, method, categoryId, kind, account = accountKey) }
                 onDone()
             },
         )

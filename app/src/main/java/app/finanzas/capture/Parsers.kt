@@ -4,6 +4,7 @@ import app.finanzas.domain.Direction
 import app.finanzas.domain.Method
 import app.finanzas.domain.ParsedEvent
 import app.finanzas.domain.Source
+import app.finanzas.domain.balanceInText
 import app.finanzas.domain.parseEuroAmount
 import java.time.Instant
 
@@ -24,7 +25,7 @@ object Parsers {
 
     fun parse(pkg: String, title: String, text: String, postedAt: Instant, key: String): ParsedEvent? = when (pkg) {
         WALLET -> walletPayment.find(text.trim())?.let { m -> card(Source.WALLET, m.groupValues[2], m.groupValues[1], title, postedAt, key) }
-        REVOLUT -> revolutSpent.find(text)?.let { m -> card(Source.REVOLUT, null, m.groupValues[1], title, postedAt, key) }
+        REVOLUT -> revolutSpent.find(text)?.let { m -> card(Source.REVOLUT, null, m.groupValues[1], title, postedAt, key)?.copy(balanceCents = balanceInText(text)) }
         else -> null
     }
 

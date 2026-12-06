@@ -30,3 +30,8 @@ fun formatEuros(cents: Long, decimals: Boolean = true): String {
 }
 
 private fun groupThousands(n: Long): String = n.toString().reversed().chunked(3).joinToString(".").reversed()
+
+private val BALANCE = Regex("""saldo[^\d\n]{0,30}?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)\s*(?:€|EUR\b)""", RegexOption.IGNORE_CASE)
+
+/** El saldo que menciona un aviso del banco ("Saldo de EUR: 1.525,96 €", "Saldo disponible: 12 €"), en céntimos. */
+fun balanceInText(text: String): Long? = BALANCE.find(text)?.groupValues?.get(1)?.let(::parseEuroAmount)
