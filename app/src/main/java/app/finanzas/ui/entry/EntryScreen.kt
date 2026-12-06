@@ -17,7 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -49,9 +48,7 @@ import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
 import app.finanzas.domain.formatEuros
 import app.finanzas.entry.amountInputCents
-import app.finanzas.entry.frequentEntries
 import app.finanzas.entry.isAmountInput
-import app.finanzas.entry.shortAmount
 import app.finanzas.ui.change
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.PrimaryButton
@@ -61,7 +58,6 @@ import app.finanzas.ui.components.iconFor
 import app.finanzas.ui.theme.Calma
 import app.finanzas.ui.theme.Numbers
 import kotlinx.coroutines.delay
-import java.time.Instant
 
 /** Pantalla para apuntar un gasto o ingreso a mano: importe y concepto por separado, método y categoría. */
 @Composable
@@ -75,8 +71,6 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
     // Mientras el usuario no elija una categoría, se sugiere a partir del concepto.
     var pickedByUser by rememberSaveable { mutableStateOf(false) }
     val categories by container.db.categories().observeAll().collectAsState(initial = emptyList())
-    val all by container.db.movements().observeAll().collectAsState(initial = emptyList())
-    val frequent = remember(all) { frequentEntries(all, Instant.now()) }
     val cents = amountInputCents(amount)
     val amountFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -135,16 +129,6 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
                                 label = { Text(c.name) }, colors = chipColors(),
                                 leadingIcon = { Icon(iconFor(c.iconKey), contentDescription = null, Modifier.size(18.dp)) },
                             )
-                        }
-                    }
-                }
-                if (frequent.isNotEmpty()) {
-                    Column(Modifier.appear(5), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel("Frecuentes")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            frequent.forEach { f ->
-                                AssistChip(onClick = { concept = f.name; amount = shortAmount(f.amountCents); pickedByUser = false }, label = { Text(f.label) })
-                            }
                         }
                     }
                 }
