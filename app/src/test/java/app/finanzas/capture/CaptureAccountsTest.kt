@@ -92,3 +92,21 @@ class CaptureAccountsTest {
         db.close()
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class SabadellCaptureTest {
+    @Test
+    fun aRealSabadellPurchaseIsOneExactExpenseOnSabadell() = runTest {
+        val db = testDb(); Seed.populate(db)
+        val pipeline = CapturePipeline(db, Quiet(), Parsers::parse)
+        val text = "💳 Nueva compra de 8,00 EUR TIENDA SOL, ES, realizada el 06/DIC a las 04:31 h."
+        // Llegó repetido varias veces (el panel se relee al reconectar): cuenta una.
+        repeat(3) { pipeline.onNotification(Parsers.SABADELL, "Banco Sabadell", text, Instant.parse("2026-12-06T03:31:38Z"), "0|sab|0|2002001|10353|1") }
+        val m = db.movements().all().single()
+        assertEquals("TIENDA SOL", m.merchant)
+        assertEquals(800L, m.amountCents)
+        assertEquals(Account.SABADELL, m.account)
+        assertFalse(m.approximate)
+        db.close()
+    }
+}

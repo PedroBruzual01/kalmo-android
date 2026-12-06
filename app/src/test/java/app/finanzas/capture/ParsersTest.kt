@@ -88,3 +88,34 @@ class BalanceInNoticesTest {
         assertNull(GenericParser.parse("Compra", "Compra de 12,50 € en MERCADONA", at, "k")!!.balanceCents)
     }
 }
+
+/** Aviso real de Sabadell (6/12/2026) y variantes con la misma forma. */
+class SabadellParserTest {
+    private val at = Instant.parse("2026-12-06T03:31:38Z")
+    private fun parse(text: String) = Parsers.parse(Parsers.SABADELL, "Banco Sabadell", text, at, "k")
+
+    @Test
+    fun cardPurchase() {
+        val ev = parse("💳 Nueva compra de 8,00 EUR TIENDA SOL, ES, realizada el 06/DIC a las 04:31 h.")!!
+        assertEquals(Source.SABADELL, ev.source)
+        assertEquals(Direction.OUT, ev.direction)
+        assertEquals(800L, ev.amountCents)
+        assertEquals("TIENDA SOL", ev.merchant)
+        assertEquals(Method.CARD, ev.method)
+        assertEquals(false, ev.approximate)
+        assertNull(ev.account) // la pone la captura por la app del banco
+    }
+
+    @Test
+    fun thousandsAndMerchantWithCommas() {
+        val ev = parse("💳 Nueva compra de 1.234,56 EUR MERCADONA, S.A., ES, realizada el 07/DIC a las 18:02 h.")!!
+        assertEquals(123456L, ev.amountCents)
+        assertEquals("MERCADONA, S.A.", ev.merchant)
+    }
+
+    @Test
+    fun otherCurrenciesAndOtherNoticesAreNotThisReader() {
+        assertNull(parse("💳 Nueva compra de 12,00 USD AMAZON, US, realizada el 07/DIC a las 18:02 h."))
+        assertNull(parse("Has recibido un Bizum de 20,00 EUR"))
+    }
+}
