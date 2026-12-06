@@ -34,7 +34,13 @@ import app.finanzas.backup.writeBackup
 import app.finanzas.capture.accountLabel
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
+import app.finanzas.export.DayGroup
 import app.finanzas.export.MovementRow
+import app.finanzas.budget.totalBalanceAt
+import app.finanzas.data.MovementEntity
+import app.finanzas.domain.Status
+import app.finanzas.ui.movements.daySpent
+import java.time.ZoneId
 import app.finanzas.export.exportXlsx
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.home.localDate
@@ -46,13 +52,17 @@ import java.time.LocalDate
 
 private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-/** Todos los movimientos (sin descartados) como filas de Excel, del más reciente al más antiguo. */
-suspend fun AppContainer.exportRows(): List<MovementRow> {
+/**
+ * Todos los movimientos (sin descartados) agrupados por día, del más reciente al más antiguo, con lo gastado
+ * cada día y el saldo total de las cuentas al acabarlo.
+ */
+suspend fun AppContainer.exportDays(zone: ZoneId = ZoneId.systemDefault()): List<DayGroup> {
     val cats = db.categories().all().associate { it.id to it.name }
     val accounts = db.accounts().all()
-    return db.movements().all().filter { it.status != app.finanzas.domain.Status.DISCARDED }.sortedByDescending { it.occurredAt }.map { m ->
+    val all = db.movements().all()
+    fun row(m: MovementEntity) =
         MovementRow(
-            date = m.localDate(),
+            date = m.localDate(zone),
             concept = m.merchant ?: m.note.orEmpty(),
             category = m.categoryId?.let { cats[it] }.orEmpty(),
             kind = when (m.kind) { Kind.EXPENSE -> "Gasto"; Kind.INCOME -> "Ingreso"; Kind.REFUND -> "Devolución"; Kind.TRANSFER -> "Traspaso" },
@@ -60,7 +70,14 @@ suspend fun AppContainer.exportRows(): List<MovementRow> {
             account = accountLabel(m.account, accounts),
             amountCents = if (m.kind == Kind.EXPENSE || (m.kind == Kind.TRANSFER && m.direction == app.finanzas.domain.Direction.OUT)) -m.amountCents else m.amountCents,
         )
-    }
+    return all.filter { it.status != Status.DISCARDED }
+        .sortedByDescending { it.occurredAt }
+        .groupBy { it.localDate(zone) }
+        .map { (day, ms) ->
+            // Último instante del día: el saldo incluye todo lo de ese día.
+            val endOfDay = day.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1)
+            DayGroup(day, ms.map(::row), daySpent(ms), totalBalanceAt(accounts, all, endOfDay))
+        }
 }
 
 /** Devuelve una acción que pregunta dónde guardar el Excel y lo escribe. */
@@ -73,7 +90,7 @@ fun rememberExcelExport(): () -> Unit {
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { context.contentResolver.openOutputStream(uri)!!.use { exportXlsx(c.exportRows(), it) } }.isSuccess
+                runCatching { context.contentResolver.openOutputStream(uri)!!.use { exportXlsx(c.exportDays(), it) } }.isSuccess
             }
             Toast.makeText(context, if (ok) "Excel guardado" else "No se pudo guardar el Excel", Toast.LENGTH_SHORT).show()
         }

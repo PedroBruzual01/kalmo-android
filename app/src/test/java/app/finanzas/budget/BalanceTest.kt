@@ -168,3 +168,28 @@ class BalanceMismatchTest {
         db.close()
     }
 }
+
+/** Saldo en un momento cualquiera: hacia delante o hacia atrás desde el último saldo conocido. */
+class BalanceAtTest {
+    private val t0 = Instant.parse("2026-12-06T10:00:00Z")
+    private val rev = AccountEntity(Account.REVOLUT, "Revolut", balanceCents = 10000, balanceAt = t0)
+    private val sab = AccountEntity(Account.SABADELL, "Sabadell", balanceCents = 5000, balanceAt = t0)
+    private fun m(account: String, cents: Long, kind: Kind, at: Instant) = movement(amountCents = cents, kind = kind, at = at).copy(account = account)
+
+    @Test
+    fun walksForwardAndBackwardFromTheKnownBalance() {
+        val ms = listOf(
+            m(Account.REVOLUT, 1000, Kind.EXPENSE, t0.minusSeconds(3600)),
+            m(Account.REVOLUT, 500, Kind.EXPENSE, t0.plusSeconds(3600)),
+            m(Account.REVOLUT, 2000, Kind.INCOME, t0.plusSeconds(7200)),
+        )
+        assertEquals(11000L, balanceAt(rev, ms, t0.minusSeconds(7200)))
+        assertEquals(10000L, balanceAt(rev, ms, t0.minusSeconds(1800)))
+        assertEquals(10000L, balanceAt(rev, ms, t0))
+        assertEquals(9500L, balanceAt(rev, ms, t0.plusSeconds(3600)))
+        assertEquals(11500L, balanceAt(rev, ms, t0.plusSeconds(9000)))
+        assertNull(balanceAt(AccountEntity(Account.CASH, "Efectivo"), ms, t0))
+        assertEquals(9500L + 5000, totalBalanceAt(listOf(rev, sab, AccountEntity(Account.CASH, "Efectivo")), ms, t0.plusSeconds(3600)))
+        assertNull(totalBalanceAt(listOf(AccountEntity(Account.CASH, "Efectivo")), ms, t0))
+    }
+}
