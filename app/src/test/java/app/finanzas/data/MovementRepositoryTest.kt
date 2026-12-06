@@ -1,14 +1,15 @@
 package app.finanzas.data
 
 import app.finanzas.domain.Account
+import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
 import app.finanzas.domain.Source
 import app.finanzas.domain.Status
-import app.finanzas.entry.EntryDraft
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,20 +22,38 @@ class MovementRepositoryTest {
     @Before fun setUp() = runTest { db = testDb(); Seed.populate(db) }
     @After fun tearDown() { db.close() }
 
+    private suspend fun cat(name: String) = db.categories().findByName(name)!!.id
+
     @Test
-    fun manualDraftsAreSavedConfirmedWithTheirCategory() = runTest {
+    fun manualExpenseIsSavedConfirmedWithItsCategory() = runTest {
         val at = Instant.parse("2026-12-04T21:00:00Z")
-        MovementRepository(db).addManual(
-            listOf(
-                EntryDraft("Cena con Ana", 1500, Method.BIZUM, "Comer fuera"),
-                EntryDraft("Pan", 120, Method.CASH, "Supermercado"),
-            ),
-            Kind.EXPENSE, at,
-        )
+        val repo = MovementRepository(db)
+        repo.addManual("Cena con Ana", 1500, Method.BIZUM, cat("Comer fuera"), Kind.EXPENSE, at)
+        repo.addManual("Pan", 120, Method.CASH, cat("Supermercado"), Kind.EXPENSE, at)
         val ms = db.movements().all().sortedBy { it.amountCents }
         assertEquals(listOf(120L, 1500L), ms.map { it.amountCents })
+        assertEquals(listOf("Pan", "Cena con Ana"), ms.map { it.merchant })
         assertEquals(listOf("Supermercado", "Comer fuera"), ms.map { db.categories().get(it.categoryId!!)!!.name })
         assertEquals(listOf(Account.CASH, null), ms.map { it.account })
         assert(ms.all { it.status == Status.CONFIRMED && it.source == Source.MANUAL && it.kind == Kind.EXPENSE })
+    }
+
+    @Test
+    fun manualIncomeGoesToSavingsWithoutCategory() = runTest {
+        MovementRepository(db).addManual("Venta Wallapop", 4000, Method.BIZUM, cat("Compras"), Kind.INCOME)
+        val m = db.movements().all().single()
+        assertEquals(Kind.INCOME, m.kind)
+        assertEquals(IncomeType.EXTRA_SAVED, m.incomeType)
+        assertNull(m.categoryId)
+    }
+
+    @Test
+    fun categorySuggestionUsesWhatTheUserTaughtThenKeywords() = runTest {
+        assertEquals(cat("Transporte"), db.suggestCategory("Gasolina"))
+        assertEquals(cat("Otros"), db.suggestCategory("Textil Marina"))
+        assertEquals(cat("Otros"), db.suggestCategory(""))
+        // Al guardar a mano con una categoría, se aprende para ese concepto.
+        MovementRepository(db).addManual("Textil Marina", 1000, Method.CARD, cat("Ropa"), Kind.EXPENSE)
+        assertEquals(cat("Ropa"), db.suggestCategory("TEXTIL MARINA"))
     }
 }

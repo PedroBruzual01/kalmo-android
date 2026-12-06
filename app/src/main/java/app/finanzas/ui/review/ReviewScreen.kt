@@ -25,6 +25,7 @@ import app.finanzas.budget.IncomeChoice
 import app.finanzas.data.CategoryEntity
 import app.finanzas.data.MovementEntity
 import app.finanzas.domain.Kind
+import app.finanzas.domain.Method
 import app.finanzas.domain.formatEuros
 import app.finanzas.capture.accountLabel
 import app.finanzas.ui.change
@@ -46,7 +47,7 @@ fun ReviewScreen(
     categories: Map<Long, CategoryEntity>,
     onBack: () -> Unit,
     onEdit: (MovementEntity, Kind?) -> Unit,
-    onAdd: (prefix: String) -> Unit,
+    onAdd: (Method) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val container = LocalContainer.current
@@ -71,8 +72,8 @@ fun ReviewScreen(
         item {
             SectionLabel("¿Algo que no haya visto?")
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton("Bizum enviado", { onAdd("bizum ") }, Modifier.weight(1f))
-                SecondaryButton("Efectivo", { onAdd("efectivo ") }, Modifier.weight(1f))
+                SecondaryButton("Bizum enviado", { onAdd(Method.BIZUM) }, Modifier.weight(1f))
+                SecondaryButton("Efectivo", { onAdd(Method.CASH) }, Modifier.weight(1f))
             }
         }
         item {

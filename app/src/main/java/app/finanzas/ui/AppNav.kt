@@ -61,7 +61,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.graphicsLayer
-import app.finanzas.ui.entry.EntrySheet
+import app.finanzas.ui.entry.EntryScreen
+import app.finanzas.domain.Method
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import app.finanzas.ui.home.HomeScreen
 import app.finanzas.ui.limits.LimitsScreen
 import app.finanzas.ui.settings.SettingsScreen
@@ -82,6 +85,8 @@ object Routes {
     const val STATS = "stats"
     const val SETTINGS = "settings"
     const val REVIEW = "review"
+    const val ENTRY = "entry?method={method}"
+    fun entry(method: Method = Method.CARD) = "entry?method=${method.name}"
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -104,14 +109,13 @@ fun AppRoot(
     val home by remember { container.homeState() }.collectAsState(initial = null)
     val categoryList by container.db.categories().observeAll().collectAsState(initial = emptyList())
     val categories = remember(categoryList) { categoryList.associateBy { it.id } }
-    var entryPrefix by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Pair<Long, Kind?>?>(null) }
 
     LaunchedEffect(request) {
         val r = request ?: return@LaunchedEffect
         when {
             r.open == Extras.OPEN_REVIEW -> nav.navigate(Routes.REVIEW) { launchSingleTop = true }
-            r.open == Extras.OPEN_ENTRY -> entryPrefix = ""
+            r.open == Extras.OPEN_ENTRY -> nav.navigate(Routes.entry()) { launchSingleTop = true }
             r.open == Extras.OPEN_INCOME && r.movementId != null -> editing = r.movementId to Kind.REFUND
             r.movementId != null -> editing = r.movementId to null
         }
@@ -123,7 +127,7 @@ fun AppRoot(
 
     Scaffold(
         containerColor = Calma.background,
-        bottomBar = { if (TABS.any { it.route == route }) BottomBar(route, nav) { entryPrefix = "" } },
+        bottomBar = { if (TABS.any { it.route == route }) BottomBar(route, nav) { nav.navigate(Routes.entry()) } },
     ) { padding ->
         val isTab: (String?) -> Boolean = { r -> TABS.any { it.route == r } }
         NavHost(
@@ -136,15 +140,18 @@ fun AppRoot(
             }
             composable(Routes.MOVEMENTS) { MovementsScreen(categories, { openEdit(it, null) }, padding) }
             composable(Routes.REVIEW) {
-                ReviewScreen(home, categories, onBack = { nav.popBackStack() }, onEdit = openEdit, onAdd = { entryPrefix = it }, contentPadding = padding)
+                ReviewScreen(home, categories, onBack = { nav.popBackStack() }, onEdit = openEdit, onAdd = { nav.navigate(Routes.entry(it)) }, contentPadding = padding)
             }
             composable(Routes.LIMITS) { LimitsScreen(home, categoryList, padding) }
             composable(Routes.STATS) { StatsScreen(categoryList, onExport, padding) }
             composable(Routes.SETTINGS) { SettingsScreen(padding, onBack = { nav.popBackStack() }, extraSections = settingsExtra) }
+            composable(Routes.ENTRY, arguments = listOf(navArgument("method") { type = NavType.StringType; defaultValue = Method.CARD.name })) { entry ->
+                val method = runCatching { Method.valueOf(entry.arguments?.getString("method").orEmpty()) }.getOrDefault(Method.CARD)
+                EntryScreen(method) { nav.popBackStack() }
+            }
         }
     }
 
-    entryPrefix?.let { EntrySheet(it) { entryPrefix = null } }
     editing?.let { (id, kind) -> EditMovementSheet(id, categoryList, kind) { editing = null } }
 }
 

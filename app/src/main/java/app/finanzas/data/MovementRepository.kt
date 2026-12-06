@@ -7,8 +7,8 @@ import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
 import app.finanzas.domain.Source
 import app.finanzas.domain.Status
+import app.finanzas.domain.keywordCategory
 import app.finanzas.domain.normalizeMerchant
-import app.finanzas.entry.EntryDraft
 import java.time.Instant
 
 /** Operaciones sobre movimientos que tienen reglas de negocio (aprender categorías, descartar…). */
@@ -36,20 +36,23 @@ class MovementRepository(private val db: AppDatabase) {
         )
     }
 
-    /** Guarda lo escrito en el registro rápido. Un ingreso manual va al ahorro por defecto, como los extras. */
-    suspend fun addManual(drafts: List<EntryDraft>, kind: Kind, at: Instant = Instant.now()) {
-        for (d in drafts) {
-            val categoryId = if (kind == Kind.EXPENSE) db.categories().findByName(d.categoryName)?.id else null
-            db.movements().insertIgnore(
-                MovementEntity(
-                    amountCents = d.amountCents, kind = kind, status = Status.CONFIRMED, categoryId = categoryId,
-                    merchant = d.name, note = null, method = d.method,
-                    account = if (d.method == Method.CASH) Account.CASH else null,
-                    source = Source.MANUAL, occurredAt = at, notificationKey = null, transferPairId = null,
-                    incomeType = if (kind == Kind.INCOME) IncomeType.EXTRA_SAVED else null,
-                ),
-            )
-        }
+    /**
+     * Guarda un gasto o ingreso escrito a mano. Un ingreso manual va al ahorro por defecto, como los extras.
+     * La categoría elegida para un gasto se recuerda para ese concepto (la próxima vez se sugiere sola).
+     */
+    suspend fun addManual(name: String, amountCents: Long, method: Method, categoryId: Long?, kind: Kind, at: Instant = Instant.now()) {
+        val category = if (kind == Kind.EXPENSE) categoryId else null
+        db.movements().insertIgnore(
+            MovementEntity(
+                amountCents = amountCents, kind = kind, status = Status.CONFIRMED, categoryId = category,
+                merchant = name.trim().ifEmpty { if (kind == Kind.INCOME) "Ingreso" else "Gasto" }, note = null, method = method,
+                account = if (method == Method.CASH) Account.CASH else null,
+                source = Source.MANUAL, occurredAt = at, notificationKey = null, transferPairId = null,
+                incomeType = if (kind == Kind.INCOME) IncomeType.EXTRA_SAVED else null,
+            ),
+        )
+        val key = normalizeMerchant(name)
+        if (key.isNotEmpty() && category != null) db.merchantRules().upsert(MerchantRuleEntity(key, category))
     }
 
     /** Guarda una edición manual: queda confirmada y, si es un gasto con comercio, enseña su categoría. */
@@ -66,4 +69,12 @@ class MovementRepository(private val db: AppDatabase) {
         val m = db.movements().get(id) ?: return
         db.movements().update(m.copy(status = Status.DISCARDED))
     }
+}
+
+/** Categoría sugerida para un comercio o concepto: lo que el usuario enseñó; si no, las pistas por palabras; si no, «Otros». */
+suspend fun AppDatabase.suggestCategory(text: String?): Long? {
+    val key = text?.let(::normalizeMerchant).orEmpty()
+    if (key.isNotEmpty()) merchantRules().find(key)?.let { return it.categoryId }
+    // Si el usuario renombró o archivó la categoría sugerida, mejor «Otros» que sin categoría.
+    return (categories().findByName(keywordCategory(text.orEmpty())) ?: categories().findByName("Otros"))?.id
 }

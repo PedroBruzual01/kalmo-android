@@ -4,11 +4,11 @@ import app.finanzas.budget.matchesFixed
 import app.finanzas.data.AppDatabase
 import app.finanzas.data.MovementEntity
 import app.finanzas.data.RawNotificationEntity
+import app.finanzas.data.suggestCategory
 import app.finanzas.domain.Direction
 import app.finanzas.domain.Kind
 import app.finanzas.domain.ParsedEvent
 import app.finanzas.domain.Status
-import app.finanzas.domain.keywordCategory
 import app.finanzas.domain.normalizeMerchant
 import app.finanzas.domain.stripAccents
 import app.finanzas.domain.Source
@@ -127,13 +127,7 @@ class CapturePipeline(
             .maxByOrNull { it.name.length }?.key
     }
 
-    /** Primero lo aprendido para ese comercio; si no, la pista por palabras clave. */
-    private suspend fun categoryFor(merchant: String?): Long? {
-        if (merchant == null) return db.categories().findByName("Otros")?.id
-        db.merchantRules().find(normalizeMerchant(merchant))?.let { return it.categoryId }
-        // Si el usuario renombró o archivó la categoría sugerida, mejor "Otros" que sin categoría.
-        return (db.categories().findByName(keywordCategory(merchant)) ?: db.categories().findByName("Otros"))?.id
-    }
+    private suspend fun categoryFor(merchant: String?): Long? = db.suggestCategory(merchant)
 }
 
 private fun MovementEntity.asEvent() = ParsedEvent(
