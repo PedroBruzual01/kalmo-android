@@ -45,6 +45,9 @@ import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.PrimaryButton
 import app.finanzas.ui.components.SectionLabel
 import app.finanzas.ui.components.iconFor
+import app.finanzas.ui.components.shortDate
+import app.finanzas.ui.home.localDate
+import androidx.compose.ui.text.style.TextOverflow
 import app.finanzas.ui.theme.Calma
 
 private val KINDS = listOf(Kind.EXPENSE to "Gasto", Kind.INCOME to "Ingreso", Kind.REFUND to "Devolución")
@@ -64,6 +67,9 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
     var kind by remember(m.id) { mutableStateOf(presetKind ?: m.kind) }
     var categoryId by remember(m.id) { mutableStateOf(m.categoryId) }
     var useThisMonth by remember(m.id) { mutableStateOf(m.incomeType == IncomeType.EXTRA_USED) }
+    var refundOfId by remember(m.id) { mutableStateOf(m.refundOfId) }
+    var expenses by remember(m.id) { mutableStateOf(emptyList<MovementEntity>()) }
+    LaunchedEffect(m.id) { expenses = container.db.movements().expensesBefore(m.occurredAt) }
     val cents = parseEuroAmount(amount)
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Calma.surface) {
@@ -86,6 +92,30 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
                 isError = cents == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(16.dp),
             )
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Concepto") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+            if (kind == Kind.REFUND && expenses.isNotEmpty()) {
+                SectionLabel("¿De qué gasto?")
+                Text("Elige la compra que te devuelven: contará solo tu parte.", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    expenses.forEach { e ->
+                        val selected = refundOfId == e.id
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                refundOfId = if (selected) null else e.id
+                                if (!selected) categoryId = e.categoryId ?: categoryId
+                            },
+                            label = {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                                    Text(e.merchant ?: "Sin concepto", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${shortDate(e.localDate())} · ${formatEuros(e.amountCents)}", color = Calma.muted)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Calma.accentSoft, selectedLabelColor = Calma.accentDark),
+                        )
+                    }
+                }
+            }
             if (kind == Kind.EXPENSE || kind == Kind.REFUND) {
                 SectionLabel("Categoría")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,7 +139,7 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
             }
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Nota (opcional)") }, shape = RoundedCornerShape(16.dp))
             PrimaryButton("Guardar", enabled = cents != null && cents > 0, modifier = Modifier.fillMaxWidth(), onClick = {
-                val updated = editedMovement(m, kind, cents ?: m.amountCents, name, note, categoryId, useThisMonth)
+                val updated = editedMovement(m, kind, cents ?: m.amountCents, name, note, categoryId, useThisMonth, refundOfId)
                 container.change { movements.saveEdit(updated) }
                 onDismiss()
             })

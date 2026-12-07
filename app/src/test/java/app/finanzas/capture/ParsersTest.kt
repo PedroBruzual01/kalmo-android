@@ -119,3 +119,17 @@ class SabadellParserTest {
         assertNull(parse("Has recibido un Bizum de 20,00 EUR"))
     }
 }
+
+class RevolutReceivedTest {
+    private val at = Instant.parse("2026-12-07T18:11:00Z")
+
+    @Test
+    fun moneyReceivedTakesTheSenderFromTheTitle() {
+        val ev = Parsers.parse(ParsersTest.REVOLUT, "Ana G.L.", "Te ha enviado 9,13 €", at, "k")!!
+        assertEquals(Direction.IN, ev.direction)
+        assertEquals(913L, ev.amountCents)
+        assertEquals("Ana G.L.", ev.merchant)
+        assertEquals(Method.BIZUM, ev.method)
+        assertEquals(Source.REVOLUT, ev.source)
+    }
+}

@@ -40,6 +40,8 @@ data class MovementEntity(
     val fixedId: Long? = null,
     /** Leído por el lector genérico: se marca en el repaso para revisarlo con más cuidado. */
     @ColumnInfo(defaultValue = "0") val approximate: Boolean = false,
+    /** Solo para REFUND: el gasto que devuelve (p. ej. un Bizum de quien pagó su parte de la compra). */
+    val refundOfId: Long? = null,
 )
 
 /**

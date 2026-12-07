@@ -125,7 +125,7 @@ fun CategoryIcon(iconKey: String?, modifier: Modifier = Modifier, size: Dp = 40.
 }
 
 @Composable
-fun MovementRow(m: MovementEntity, categoryName: String?, iconKey: String?, showDivider: Boolean, onClick: () -> Unit) {
+fun MovementRow(m: MovementEntity, categoryName: String?, iconKey: String?, showDivider: Boolean, detail: String? = null, onClick: () -> Unit) {
     if (showDivider) HorizontalDivider(color = Calma.line)
     val press = remember { MutableInteractionSource() }
     Row(
@@ -142,7 +142,7 @@ fun MovementRow(m: MovementEntity, categoryName: String?, iconKey: String?, show
                 Kind.REFUND -> "Devolución · ${categoryName ?: ""}"
                 Kind.EXPENSE -> categoryName ?: "Sin categoría"
             }
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = Calma.muted, maxLines = 1)
+            Text(if (detail == null) sub else "$sub · $detail", style = MaterialTheme.typography.bodySmall, color = Calma.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(
             signedAmount(m),

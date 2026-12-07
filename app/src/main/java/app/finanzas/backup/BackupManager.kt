@@ -71,7 +71,7 @@ private fun MovementEntity.toJson() = JSONObject()
     .putOpt("categoryId", categoryId).putOpt("merchant", merchant).putOpt("note", note).put("method", method.name)
     .putOpt("account", account).put("source", source.name).put("occurredAt", occurredAt.toEpochMilli())
     .putOpt("notificationKey", notificationKey).putOpt("transferPairId", transferPairId).put("direction", direction.name)
-    .putOpt("incomeType", incomeType?.name).putOpt("fixedId", fixedId).put("approximate", approximate)
+    .putOpt("incomeType", incomeType?.name).putOpt("fixedId", fixedId).put("approximate", approximate).putOpt("refundOfId", refundOfId)
 
 private fun JSONObject.toMovement() = MovementEntity(
     id = getLong("id"), amountCents = getLong("amountCents"), kind = Kind.valueOf(getString("kind")), status = Status.valueOf(getString("status")),
@@ -80,5 +80,5 @@ private fun JSONObject.toMovement() = MovementEntity(
     source = Source.valueOf(getString("source")), occurredAt = Instant.ofEpochMilli(getLong("occurredAt")),
     notificationKey = optStringOrNull("notificationKey"), transferPairId = optLongOrNull("transferPairId"),
     direction = Direction.valueOf(getString("direction")), incomeType = optStringOrNull("incomeType")?.let(IncomeType::valueOf),
-    fixedId = optLongOrNull("fixedId"), approximate = optBoolean("approximate", false),
+    fixedId = optLongOrNull("fixedId"), approximate = optBoolean("approximate", false), refundOfId = optLongOrNull("refundOfId"),
 )

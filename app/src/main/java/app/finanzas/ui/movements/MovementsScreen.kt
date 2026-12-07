@@ -75,7 +75,7 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
                 CalmaCard {
                     ms.forEachIndexed { i, m ->
                         val cat = m.categoryId?.let { categories[it] }
-                        MovementRow(m, cat?.name, cat?.iconKey, showDivider = i > 0) { onOpen(m) }
+                        MovementRow(m, cat?.name, cat?.iconKey, showDivider = i > 0, detail = refundDetail(m, movements)) { onOpen(m) }
                     }
                 }
             }

@@ -48,6 +48,10 @@ interface MovementDao {
     @Query("SELECT * FROM movements WHERE occurredAt >= :from AND status != 'DISCARDED' AND source != 'MANUAL' ORDER BY occurredAt DESC")
     suspend fun recentCapturedSince(from: Instant): List<MovementEntity>
 
+    /** Gastos a los que se puede enlazar una devolución: los de antes de ella, los más recientes primero. */
+    @Query("SELECT * FROM movements WHERE kind = 'EXPENSE' AND status != 'DISCARDED' AND occurredAt <= :until ORDER BY occurredAt DESC LIMIT 30")
+    suspend fun expensesBefore(until: Instant): List<MovementEntity>
+
     @Query("SELECT * FROM movements") suspend fun all(): List<MovementEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(ms: List<MovementEntity>)
     @Query("DELETE FROM movements") suspend fun clear()

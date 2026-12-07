@@ -25,9 +25,9 @@ class Converters {
         FixedExpenseEntity::class, PiggyBankEntity::class, CategoryLimitEntity::class,
         SalaryEntity::class, RawNotificationEntity::class, LimitAlertEntity::class, AccountEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 5, to = 6)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {

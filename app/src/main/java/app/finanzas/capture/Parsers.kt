@@ -23,12 +23,15 @@ object Parsers {
     private val walletPayment = Regex("""^([\d.,]+)\s*€\s+con\s+(.+)$""")
     // "🍽️ Has gastado 6,80 €\nSaldo de EUR: …"
     private val revolutSpent = Regex("""Has gastado\s+([\d.,]+)\s*€""")
+    // Título = quien envía; texto "Te ha enviado 9,13 €"
+    private val revolutReceived = Regex("""Te ha enviado\s+([\d.,]+)\s*€""")
     // "💳 Nueva compra de 8,00 EUR TIENDA SOL, ES, realizada el 06/DIC a las 04:31 h." (comercio, país de 2 letras)
     private val sabadellPurchase = Regex("""Nueva compra de ([\d.,]+)\s*(?:EUR|€)\s+(.+?)(?:,\s*[A-Z]{2})?,\s*realizada""")
 
     fun parse(pkg: String, title: String, text: String, postedAt: Instant, key: String): ParsedEvent? = when (pkg) {
         WALLET -> walletPayment.find(text.trim())?.let { m -> card(Source.WALLET, m.groupValues[2], m.groupValues[1], title, postedAt, key) }
         REVOLUT -> revolutSpent.find(text)?.let { m -> card(Source.REVOLUT, null, m.groupValues[1], title, postedAt, key)?.copy(balanceCents = balanceInText(text)) }
+            ?: revolutReceived.find(text)?.let { m -> card(Source.REVOLUT, null, m.groupValues[1], title, postedAt, key)?.copy(direction = Direction.IN, method = Method.BIZUM, balanceCents = balanceInText(text)) }
         SABADELL -> sabadellPurchase.find(text)?.let { m -> card(Source.SABADELL, null, m.groupValues[1], m.groupValues[2], postedAt, key) }
         else -> null
     }
