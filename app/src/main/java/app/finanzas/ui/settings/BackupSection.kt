@@ -76,7 +76,7 @@ suspend fun AppContainer.exportDays(zone: ZoneId = ZoneId.systemDefault()): List
         .map { (day, ms) ->
             // Último instante del día: el saldo incluye todo lo de ese día.
             val endOfDay = day.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1)
-            DayGroup(day, ms.map(::row), daySpent(ms), totalBalanceAt(accounts, all, endOfDay))
+            DayGroup(day, ms.map(::row), daySpent(ms, all), totalBalanceAt(accounts, all, endOfDay))
         }
 }
 

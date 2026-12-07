@@ -88,7 +88,8 @@ fun HomeScreen(
         item {
             Row(Modifier.appear(3), verticalAlignment = Alignment.Bottom) {
                 Text("Hoy", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                val todaySpent = state.today.filter { it.kind == Kind.EXPENSE }.sumOf { it.amountCents }
+                // shortcut: solo ve devoluciones de hoy; una que llegue otro día no resta aquí (sí en Movimientos).
+                val todaySpent = app.finanzas.ui.movements.daySpent(state.today)
                 Text(formatEuros(-todaySpent), style = Numbers.merge(MaterialTheme.typography.bodyMedium), color = Calma.muted)
             }
         }

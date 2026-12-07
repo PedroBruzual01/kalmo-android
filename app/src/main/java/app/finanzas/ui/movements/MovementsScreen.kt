@@ -69,7 +69,7 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
             item(key = day.toString()) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
                     SectionLabel(dayTitle(day, today), Modifier.weight(1f))
-                    val spent = daySpent(ms)
+                    val spent = daySpent(ms, movements)
                     if (spent > 0) Text(formatEuros(-spent), style = Numbers.merge(MaterialTheme.typography.labelMedium), color = Calma.muted)
                 }
                 CalmaCard {
@@ -83,5 +83,9 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
     }
 }
 
-/** Lo gastado en un día: sus gastos, pendientes incluidos (el dinero ya salió); sin descartados, traspasos ni ingresos. */
-fun daySpent(ms: List<MovementEntity>): Long = ms.filter { it.kind == Kind.EXPENSE && it.status != Status.DISCARDED }.sumOf { it.amountCents }
+/**
+ * Lo gastado en un día: sus gastos, pendientes incluidos (el dinero ya salió); sin descartados, traspasos ni ingresos.
+ * Un gasto con devoluciones enlazadas cuenta solo tu parte; `all` las incluye aunque lleguen otro día.
+ */
+fun daySpent(ms: List<MovementEntity>, all: List<MovementEntity> = ms): Long =
+    ms.filter { it.kind == Kind.EXPENSE && it.status != Status.DISCARDED }.sumOf { yourShare(it, all) ?: it.amountCents }
