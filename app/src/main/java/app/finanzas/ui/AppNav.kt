@@ -138,7 +138,7 @@ fun AppRoot(
             composable(Routes.HOME) {
                 HomeScreen(home, categories, onReview = { nav.navigate(Routes.REVIEW) }, onOpenMovement = { openEdit(it, null) }, onSettings = { nav.navigate(Routes.SETTINGS) }, contentPadding = padding)
             }
-            composable(Routes.MOVEMENTS) { MovementsScreen(categories, { openEdit(it, null) }, padding) }
+            composable(Routes.MOVEMENTS) { MovementsScreen(categories, { openEdit(it, null) }, padding, home?.cycle) }
             composable(Routes.REVIEW) {
                 ReviewScreen(home, categories, onBack = { nav.popBackStack() }, onEdit = openEdit, onAdd = { nav.navigate(Routes.entry(it)) }, contentPadding = padding)
             }
