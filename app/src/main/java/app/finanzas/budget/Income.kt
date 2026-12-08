@@ -40,7 +40,7 @@ fun aggregate(
         fixedCents = fixedCents,
         piggyMonthlyCents = piggyCents,
         savingsCents = savingsCents,
-        expensesCents = sum { it.kind == Kind.EXPENSE && it.fixedId == null && it.installmentId == null },
+        expensesCents = sum { it.kind == Kind.EXPENSE && it.fixedId == null && it.installmentId == null && it.periodicId == null },
         refundsCents = sum { it.kind == Kind.REFUND },
         today = today,
         cycle = cycle,
@@ -49,7 +49,7 @@ fun aggregate(
 
 /** Gasto neto por categoría (gastos − devoluciones), nunca negativo. */
 fun spentByCategory(movements: List<MovementEntity>): Map<Long?, Long> =
-    movements.filter { it.status != Status.DISCARDED && it.fixedId == null && it.installmentId == null && (it.kind == Kind.EXPENSE || it.kind == Kind.REFUND) }
+    movements.filter { it.status != Status.DISCARDED && it.fixedId == null && it.installmentId == null && it.periodicId == null && (it.kind == Kind.EXPENSE || it.kind == Kind.REFUND) }
         .groupBy { it.categoryId }
         .mapValues { (_, ms) ->
             ms.sumOf { if (it.kind == Kind.EXPENSE) it.amountCents else -it.amountCents }.coerceAtLeast(0)

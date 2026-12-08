@@ -100,6 +100,16 @@ interface InstallmentDao {
 }
 
 @Dao
+interface PeriodicDao {
+    @Query("SELECT * FROM periodics ORDER BY name") fun observeAll(): Flow<List<PeriodicEntity>>
+    @Query("SELECT * FROM periodics") suspend fun all(): List<PeriodicEntity>
+    @Upsert suspend fun upsert(p: PeriodicEntity): Long
+    @Delete suspend fun delete(p: PeriodicEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(ps: List<PeriodicEntity>)
+    @Query("DELETE FROM periodics") suspend fun clear()
+}
+
+@Dao
 interface PiggyBankDao {
     @Query("SELECT * FROM piggy_banks") fun observeAll(): Flow<List<PiggyBankEntity>>
     @Query("SELECT * FROM piggy_banks") suspend fun all(): List<PiggyBankEntity>

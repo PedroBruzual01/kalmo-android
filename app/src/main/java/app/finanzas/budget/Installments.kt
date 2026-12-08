@@ -36,10 +36,13 @@ fun installmentsDueIn(installments: List<InstallmentEntity>, cycle: CycleRange):
     installments.sumOf { i -> (1..i.count).count { installmentDue(i, it) in cycle } * i.installmentCents }
 
 /** El comercio del cargo contiene la primera palabra del nombre y el importe es el de la cuota (±10 %). */
-fun matchesInstallment(i: InstallmentEntity, merchant: String?, amountCents: Long): Boolean {
-    val word = stripAccents(i.name.trim().substringBefore(' ').lowercase())
+fun matchesInstallment(i: InstallmentEntity, merchant: String?, amountCents: Long): Boolean = matchesCharge(i.name, i.installmentCents, merchant, amountCents)
+
+/** Cargo de algo apuntado por su nombre: el comercio contiene su primera palabra (3+ letras) y el importe cuadra (±10 %). */
+fun matchesCharge(name: String, expectedCents: Long, merchant: String?, amountCents: Long): Boolean {
+    val word = stripAccents(name.trim().substringBefore(' ').lowercase())
     if (merchant == null || word.length < 3) return false
-    return word in stripAccents(merchant.lowercase()) && abs(amountCents - i.installmentCents) <= i.installmentCents / 10
+    return word in stripAccents(merchant.lowercase()) && abs(amountCents - expectedCents) <= expectedCents / 10
 }
 
 /** "5/1/2027", "05-01-27" → fecha; null si no es una fecha válida. */

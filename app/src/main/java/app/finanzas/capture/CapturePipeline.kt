@@ -129,6 +129,12 @@ class CapturePipeline(
             db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.CONFIRMED, plan.categoryId).copy(installmentId = plan.id))
             return
         }
+        val periodic = db.periodics().all().firstOrNull { app.finanzas.budget.matchesCharge(it.name, it.amountCents, ev.merchant, ev.amountCents) }
+        if (periodic != null) {
+            // Pago cada X meses: ya se fue apartando cada mes.
+            db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.CONFIRMED, null).copy(periodicId = periodic.id))
+            return
+        }
         val categoryId = categoryFor(ev.merchant)
         val id = db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.PENDING, categoryId))
         if (id > 0) notifier.paymentCaptured(db.movements().get(id)!!)

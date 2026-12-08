@@ -185,3 +185,24 @@ class CapturePipelineInstallmentTest {
         db.close()
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class CapturePipelinePeriodicTest {
+    @Test
+    fun periodicChargeIsLinkedAndNotCountedAsSpending() = runTest {
+        val db = testDb()
+        Seed.populate(db)
+        val id = db.periodics().upsert(
+            app.finanzas.data.PeriodicEntity(name = "Cochera", amountCents = 15000, everyMonths = 3, chargeDate = java.time.LocalDate.of(2027, 1, 15)),
+        )
+        val notifier = RecordingNotifier()
+        CapturePipeline(db, notifier, ::fakeParse).onNotification("sab", "t", "OUT;SABADELL;SABADELL;15000;RECIBO COCHERA SL;0", Instant.parse("2027-01-15T08:00:00Z"), "p1")
+        val m = db.movements().all().single()
+        assertEquals(id, m.periodicId)
+        assertEquals(Status.CONFIRMED, m.status)
+        assertTrue(notifier.payments.isEmpty())
+        val cycle = app.finanzas.budget.CycleRange(java.time.LocalDate.of(2026, 12, 28), java.time.LocalDate.of(2027, 1, 27))
+        assertEquals(0L, app.finanzas.budget.aggregate(listOf(m), 0, 0, 0, java.time.LocalDate.of(2027, 1, 15), cycle).expensesCents)
+        db.close()
+    }
+}

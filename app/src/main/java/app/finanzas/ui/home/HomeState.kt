@@ -34,6 +34,7 @@ data class HomeInputs(
     val zone: ZoneId = ZoneId.systemDefault(),
     val accounts: List<AccountEntity> = emptyList(),
     val installments: List<app.finanzas.data.InstallmentEntity> = emptyList(),
+    val periodics: List<app.finanzas.data.PeriodicEntity> = emptyList(),
 )
 
 data class HomeState(
@@ -57,7 +58,7 @@ fun buildHomeState(i: HomeInputs): HomeState {
     var input = aggregate(
         inCycle,
         fixedCents = i.fixed.sumOf { it.amountCents } + app.finanzas.budget.installmentsDueIn(i.installments, cycle),
-        piggyCents = i.piggies.sumOf { it.monthlyCents },
+        piggyCents = i.piggies.sumOf { it.monthlyCents } + i.periodics.sumOf { app.finanzas.budget.periodicProgress(it, i.today).monthlyCents },
         savingsCents = i.savingsCents,
         today = i.today,
         cycle = cycle,

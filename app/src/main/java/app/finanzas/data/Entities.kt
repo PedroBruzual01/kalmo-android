@@ -44,6 +44,8 @@ data class MovementEntity(
     val refundOfId: Long? = null,
     /** Cargo reconocido de un pago aplazado: ya está apartado en «te quedan», no cuenta como gasto variable. */
     val installmentId: Long? = null,
+    /** Cargo reconocido de un pago cada X meses: ya se fue apartando mes a mes. */
+    val periodicId: Long? = null,
 )
 
 /**
@@ -147,4 +149,14 @@ data class InstallmentEntity(
     val count: Int,
     val firstDate: LocalDate,
     val categoryId: Long? = null,
+)
+
+/** Pago que llega cada `everyMonths` meses (cochera trimestral, seguro semestral). `chargeDate` es un día de cobro cualquiera. */
+@Entity(tableName = "periodics")
+data class PeriodicEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val amountCents: Long,
+    val everyMonths: Int,
+    val chargeDate: LocalDate,
 )

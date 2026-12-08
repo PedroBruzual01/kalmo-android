@@ -6,6 +6,7 @@ import app.finanzas.data.CategoryEntity
 import app.finanzas.data.CategoryLimitEntity
 import app.finanzas.data.FixedExpenseEntity
 import app.finanzas.data.InstallmentEntity
+import app.finanzas.data.PeriodicEntity
 import app.finanzas.data.MerchantRuleEntity
 import app.finanzas.data.MovementEntity
 import app.finanzas.data.PiggyBankEntity
@@ -38,6 +39,7 @@ class BackupManager(private val db: AppDatabase) {
         put("limits", JSONArray(db.limits().all().map { JSONObject().put("categoryId", it.categoryId).put("limitCents", it.limitCents) }))
         put("salaries", JSONArray(db.salaries().all().map { JSONObject().put("date", it.date.toEpochDay()).put("amountCents", it.amountCents) }))
         put("installments", JSONArray(db.installments().all().map { JSONObject().put("id", it.id).put("name", it.name).put("totalCents", it.totalCents).put("installmentCents", it.installmentCents).put("count", it.count).put("firstDate", it.firstDate.toEpochDay()).putOpt("categoryId", it.categoryId) }))
+        put("periodics", JSONArray(db.periodics().all().map { JSONObject().put("id", it.id).put("name", it.name).put("amountCents", it.amountCents).put("everyMonths", it.everyMonths).put("chargeDate", it.chargeDate.toEpochDay()) }))
         put("accounts", JSONArray(db.accounts().all().map { JSONObject().put("key", it.key).put("name", it.name).putOpt("pkg", it.pkg).put("salary", it.salary).put("sortOrder", it.sortOrder).putOpt("balanceCents", it.balanceCents).putOpt("balanceAt", it.balanceAt?.toEpochMilli()) }))
     }.toString().toByteArray(Charsets.UTF_8)
 
@@ -53,6 +55,7 @@ class BackupManager(private val db: AppDatabase) {
         val salaries = o.getJSONArray("salaries").objects().map { SalaryEntity(LocalDate.ofEpochDay(it.getLong("date")), it.getLong("amountCents")) }
         // Copias anteriores a los aplazados no los traen: se quedan los actuales.
         val installments = o.optJSONArray("installments")?.objects()?.map { InstallmentEntity(it.getLong("id"), it.getString("name"), it.getLong("totalCents"), it.getLong("installmentCents"), it.getInt("count"), LocalDate.ofEpochDay(it.getLong("firstDate")), it.optLongOrNull("categoryId")) }
+        val periodics = o.optJSONArray("periodics")?.objects()?.map { PeriodicEntity(it.getLong("id"), it.getString("name"), it.getLong("amountCents"), it.getInt("everyMonths"), LocalDate.ofEpochDay(it.getLong("chargeDate"))) }
         // Copias anteriores a las cuentas configurables: se quedan las cuentas actuales.
         val accounts = o.optJSONArray("accounts")?.objects()?.map { AccountEntity(it.getString("key"), it.getString("name"), it.optStringOrNull("pkg"), it.getBoolean("salary"), it.getInt("sortOrder"), it.optLongOrNull("balanceCents"), it.optLongOrNull("balanceAt")?.let(Instant::ofEpochMilli)) }
         db.withTransaction {
@@ -60,6 +63,7 @@ class BackupManager(private val db: AppDatabase) {
             db.piggyBanks().clear(); db.limits().clear(); db.salaries().clear()
             if (accounts != null) { db.accounts().clear(); db.accounts().insertAll(accounts) }
             if (installments != null) { db.installments().clear(); db.installments().insertAll(installments) }
+            if (periodics != null) { db.periodics().clear(); db.periodics().insertAll(periodics) }
             db.categories().insertAll(categories); db.movements().insertAll(movements); db.merchantRules().insertAll(rules)
             db.fixedExpenses().insertAll(fixed); db.piggyBanks().insertAll(piggies); db.limits().insertAll(limits); db.salaries().insertAll(salaries)
         }
@@ -76,7 +80,7 @@ private fun MovementEntity.toJson() = JSONObject()
     .putOpt("categoryId", categoryId).putOpt("merchant", merchant).putOpt("note", note).put("method", method.name)
     .putOpt("account", account).put("source", source.name).put("occurredAt", occurredAt.toEpochMilli())
     .putOpt("notificationKey", notificationKey).putOpt("transferPairId", transferPairId).put("direction", direction.name)
-    .putOpt("incomeType", incomeType?.name).putOpt("fixedId", fixedId).put("approximate", approximate).putOpt("refundOfId", refundOfId).putOpt("installmentId", installmentId)
+    .putOpt("incomeType", incomeType?.name).putOpt("fixedId", fixedId).put("approximate", approximate).putOpt("refundOfId", refundOfId).putOpt("installmentId", installmentId).putOpt("periodicId", periodicId)
 
 private fun JSONObject.toMovement() = MovementEntity(
     id = getLong("id"), amountCents = getLong("amountCents"), kind = Kind.valueOf(getString("kind")), status = Status.valueOf(getString("status")),
@@ -85,5 +89,5 @@ private fun JSONObject.toMovement() = MovementEntity(
     source = Source.valueOf(getString("source")), occurredAt = Instant.ofEpochMilli(getLong("occurredAt")),
     notificationKey = optStringOrNull("notificationKey"), transferPairId = optLongOrNull("transferPairId"),
     direction = Direction.valueOf(getString("direction")), incomeType = optStringOrNull("incomeType")?.let(IncomeType::valueOf),
-    fixedId = optLongOrNull("fixedId"), approximate = optBoolean("approximate", false), refundOfId = optLongOrNull("refundOfId"), installmentId = optLongOrNull("installmentId"),
+    fixedId = optLongOrNull("fixedId"), approximate = optBoolean("approximate", false), refundOfId = optLongOrNull("refundOfId"), installmentId = optLongOrNull("installmentId"), periodicId = optLongOrNull("periodicId"),
 )

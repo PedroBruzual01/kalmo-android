@@ -71,6 +71,13 @@ class HomeStateTest {
     }
 
     @Test
+    fun periodicPaymentSetsAsideItsMonthlyShare() {
+        val garage = app.finanzas.data.PeriodicEntity(name = "Cochera", amountCents = 15000, everyMonths = 3, chargeDate = LocalDate.of(2026, 10, 15))
+        val s = buildHomeState(inputs(listOf(movement(amountCents = 136000, kind = Kind.INCOME, at = on(LocalDate.of(2026, 11, 28))).copy(incomeType = IncomeType.SALARY))).copy(periodics = listOf(garage)))
+        assertEquals(136000 - 3990 - 5000 - 5000 - 30000L, s.summary.availableCents)
+    }
+
+    @Test
     fun beforeSalaryArrivesUsesApproximateSalary() {
         val s = buildHomeState(inputs(emptyList(), salaries = emptyList(), salaryApprox = 200000))
         assertEquals(200000 - 3990 - 5000 - 30000L, s.summary.availableCents)

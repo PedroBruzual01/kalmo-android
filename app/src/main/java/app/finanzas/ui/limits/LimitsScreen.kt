@@ -63,6 +63,8 @@ import app.finanzas.ui.theme.Calma
 import app.finanzas.ui.theme.Numbers
 import java.time.LocalDate
 import app.finanzas.data.InstallmentEntity
+import app.finanzas.data.PeriodicEntity
+import app.finanzas.budget.periodicProgress
 import app.finanzas.budget.installmentProgress
 import app.finanzas.budget.parseDayMonthYear
 import app.finanzas.budget.formatDayMonthYear
@@ -72,6 +74,7 @@ private sealed interface Editing {
     data class Fixed(val fixed: FixedExpenseEntity?) : Editing
     data class Piggy(val piggy: PiggyBankEntity?) : Editing
     data class Plan(val plan: InstallmentEntity?) : Editing
+    data class Every(val every: PeriodicEntity?) : Editing
     data object Savings : Editing
 }
 
@@ -82,6 +85,7 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
     val fixed by c.db.fixedExpenses().observeAll().collectAsState(initial = emptyList())
     val piggies by c.db.piggyBanks().observeAll().collectAsState(initial = emptyList())
     val plans by c.db.installments().observeAll().collectAsState(initial = emptyList())
+    val periodics by c.db.periodics().observeAll().collectAsState(initial = emptyList())
     val savings by c.settings.savingsMonthlyCents.collectAsState(initial = 0L)
     val all by c.db.movements().observeAll().collectAsState(initial = emptyList())
     var editing by remember { mutableStateOf<Editing?>(null) }
@@ -132,6 +136,25 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
                             modifier = Modifier.padding(end = 12.dp),
                         )
                         Text(formatEuros(f.amountCents), style = Numbers.merge(MaterialTheme.typography.bodyMedium))
+                    }
+                }
+            }
+        }
+
+        item { Header("Cada X meses", "+ Añadir pago") { editing = Editing.Every(null) } }
+        if (periodics.isEmpty()) item { CalmaCard { Empty("Cochera trimestral, seguro semestral…: se aparta un poco cada mes para que el cobro no pille por sorpresa.") } }
+        periodics.forEach { per ->
+            item(key = "every${per.id}") {
+                val p = periodicProgress(per, today)
+                CalmaCard {
+                    Column(Modifier.fillMaxWidth().clickable { editing = Editing.Every(per) }.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row {
+                            Text(per.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            Text(formatEuros(per.amountCents), style = Numbers.merge(MaterialTheme.typography.bodyMedium))
+                        }
+                        ProgressBar(p.fraction(per.amountCents), height = 6.dp)
+                        Text("Próximo cobro: ${shortDate(p.nextDue)} · cada ${per.everyMonths} meses", style = MaterialTheme.typography.bodySmall)
+                        Text("Apartado ${formatEuros(p.setAsideCents, false)} de ${formatEuros(per.amountCents, false)} · ${formatEuros(p.monthlyCents)} al mes", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
                     }
                 }
             }
@@ -225,6 +248,21 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
             val p = (e.piggy ?: PiggyBankEntity(name = "", targetCents = 0, monthlyCents = 0, savedCents = 0, dueMonth = null))
                 .copy(name = v[0].trim(), targetCents = parseEuroAmount(v[1]) ?: 0, monthlyCents = parseEuroAmount(v[2]) ?: 0, savedCents = parseEuroAmount(v[3]) ?: 0, dueMonth = v[4].toIntOrNull())
             c.change { db.piggyBanks().upsert(p) }
+        }
+        is Editing.Every -> FormDialog(
+            if (e.every == null) "Nuevo pago cada X meses" else "Editar pago",
+            listOf(
+                Field("Nombre (como sale en el banco)", e.every?.name.orEmpty()),
+                moneyField("Importe de cada cobro (€)", e.every?.amountCents),
+                Field("Cada cuántos meses", e.every?.everyMonths?.toString().orEmpty(), KeyboardType.Number) { (it.toIntOrNull() ?: 0) in 2..24 },
+                dateField("Próximo cobro", e.every?.let { periodicProgress(it, today).nextDue } ?: today),
+            ),
+            onDismiss = { editing = null },
+            onDelete = e.every?.let { p -> { c.change { db.periodics().delete(p) } } },
+        ) { v ->
+            val p = (e.every ?: PeriodicEntity(name = "", amountCents = 0, everyMonths = 3, chargeDate = today))
+                .copy(name = v[0].trim(), amountCents = parseEuroAmount(v[1]) ?: 0, everyMonths = v[2].toInt(), chargeDate = parseDayMonthYear(v[3])!!)
+            c.change { db.periodics().upsert(p) }
         }
         is Editing.Plan -> FormDialog(
             if (e.plan == null) "Nuevo pago aplazado" else "Editar aplazado",
