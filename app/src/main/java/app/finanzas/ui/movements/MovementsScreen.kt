@@ -45,9 +45,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.ui.graphics.Color
 import app.finanzas.ui.components.shortDate
 
 @Composable
@@ -83,9 +85,21 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
             )
         }
         item {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(false to "Por día", true to "Por categoría").forEachIndexed { i, (cat, label) ->
-                    SegmentedButton(selected = byCategory == cat, onClick = { byCategory = cat }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+            // Pestañas con subrayado: sin bordes ni fondo, la línea se desliza a la elegida.
+            val selected = if (byCategory) 1 else 0
+            SecondaryTabRow(
+                selectedTabIndex = selected,
+                containerColor = Color.Transparent,
+                contentColor = Calma.accent,
+                indicator = { TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(selected, matchContentSize = true), color = Calma.accent) },
+                divider = { HorizontalDivider(color = Calma.line) },
+            ) {
+                listOf("Por día", "Por categoría").forEachIndexed { i, label ->
+                    Tab(
+                        selected = selected == i, onClick = { byCategory = i == 1 },
+                        selectedContentColor = Calma.accent, unselectedContentColor = Calma.muted,
+                        text = { Text(label, style = MaterialTheme.typography.titleSmall) },
+                    )
                 }
             }
         }
