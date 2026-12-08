@@ -42,6 +42,8 @@ data class MovementEntity(
     @ColumnInfo(defaultValue = "0") val approximate: Boolean = false,
     /** Solo para REFUND: el gasto que devuelve (p. ej. un Bizum de quien pagó su parte de la compra). */
     val refundOfId: Long? = null,
+    /** Cargo reconocido de un pago aplazado: ya está apartado en «te quedan», no cuenta como gasto variable. */
+    val installmentId: Long? = null,
 )
 
 /**
@@ -130,4 +132,19 @@ data class LimitAlertEntity(
     val categoryId: Long,
     val cycleStart: LocalDate,
     val threshold: Int,
+)
+
+/**
+ * Compra pagada a plazos: `count` cuotas de `installmentCents`, una al mes desde `firstDate`.
+ * Intereses = cuotas − precio de la compra. Una cuota se da por pagada al llegar su día.
+ */
+@Entity(tableName = "installments")
+data class InstallmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val totalCents: Long,
+    val installmentCents: Long,
+    val count: Int,
+    val firstDate: LocalDate,
+    val categoryId: Long? = null,
 )

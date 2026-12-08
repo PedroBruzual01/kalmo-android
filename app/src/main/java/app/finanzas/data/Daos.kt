@@ -90,6 +90,16 @@ interface FixedExpenseDao {
 }
 
 @Dao
+interface InstallmentDao {
+    @Query("SELECT * FROM installments ORDER BY firstDate") fun observeAll(): Flow<List<InstallmentEntity>>
+    @Query("SELECT * FROM installments") suspend fun all(): List<InstallmentEntity>
+    @Upsert suspend fun upsert(i: InstallmentEntity): Long
+    @Delete suspend fun delete(i: InstallmentEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(is_: List<InstallmentEntity>)
+    @Query("DELETE FROM installments") suspend fun clear()
+}
+
+@Dao
 interface PiggyBankDao {
     @Query("SELECT * FROM piggy_banks") fun observeAll(): Flow<List<PiggyBankEntity>>
     @Query("SELECT * FROM piggy_banks") suspend fun all(): List<PiggyBankEntity>

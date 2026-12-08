@@ -164,3 +164,24 @@ class CapturePipelineFixedTest {
         db.close()
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class CapturePipelineInstallmentTest {
+    @Test
+    fun installmentChargeIsLinkedAndNotCountedAsSpending() = runTest {
+        val db = testDb()
+        Seed.populate(db)
+        val id = db.installments().upsert(
+            app.finanzas.data.InstallmentEntity(name = "Móvil", totalCents = 59900, installmentCents = 5240, count = 12, firstDate = java.time.LocalDate.of(2026, 10, 5)),
+        )
+        val notifier = RecordingNotifier()
+        CapturePipeline(db, notifier, ::fakeParse).onNotification("sab", "t", "OUT;SABADELL;SABADELL;5240;CUOTA MOVIL FINANCIADO;0", Instant.parse("2026-12-05T08:00:00Z"), "c1")
+        val m = db.movements().all().single()
+        assertEquals(id, m.installmentId)
+        assertEquals(Status.CONFIRMED, m.status)
+        assertTrue(notifier.payments.isEmpty())
+        val cycle = app.finanzas.budget.CycleRange(java.time.LocalDate.of(2026, 11, 28), java.time.LocalDate.of(2026, 12, 27))
+        assertEquals(0L, app.finanzas.budget.aggregate(listOf(m), 0, 0, 0, java.time.LocalDate.of(2026, 12, 8), cycle).expensesCents)
+        db.close()
+    }
+}

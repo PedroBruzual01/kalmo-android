@@ -123,6 +123,12 @@ class CapturePipeline(
             db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.CONFIRMED, fixed.categoryId).copy(fixedId = fixed.id))
             return
         }
+        val plan = db.installments().all().firstOrNull { app.finanzas.budget.matchesInstallment(it, ev.merchant, ev.amountCents) }
+        if (plan != null) {
+            // Cuota de un aplazado: ya apartada en «te quedan», igual que un fijo.
+            db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.CONFIRMED, plan.categoryId).copy(installmentId = plan.id))
+            return
+        }
         val categoryId = categoryFor(ev.merchant)
         val id = db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.PENDING, categoryId))
         if (id > 0) notifier.paymentCaptured(db.movements().get(id)!!)

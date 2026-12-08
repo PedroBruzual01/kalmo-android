@@ -61,11 +61,16 @@ import app.finanzas.ui.home.localDate
 import app.finanzas.ui.theme.Calma
 import app.finanzas.ui.theme.Numbers
 import java.time.LocalDate
+import app.finanzas.data.InstallmentEntity
+import app.finanzas.budget.installmentProgress
+import app.finanzas.budget.parseDayMonthYear
+import app.finanzas.budget.formatDayMonthYear
 
 private sealed interface Editing {
     data class Limit(val limit: CategoryLimitEntity?) : Editing
     data class Fixed(val fixed: FixedExpenseEntity?) : Editing
     data class Piggy(val piggy: PiggyBankEntity?) : Editing
+    data class Plan(val plan: InstallmentEntity?) : Editing
     data object Savings : Editing
 }
 
@@ -75,6 +80,7 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
     val limits by c.db.limits().observeAll().collectAsState(initial = emptyList())
     val fixed by c.db.fixedExpenses().observeAll().collectAsState(initial = emptyList())
     val piggies by c.db.piggyBanks().observeAll().collectAsState(initial = emptyList())
+    val plans by c.db.installments().observeAll().collectAsState(initial = emptyList())
     val savings by c.settings.savingsMonthlyCents.collectAsState(initial = 0L)
     val all by c.db.movements().observeAll().collectAsState(initial = emptyList())
     var editing by remember { mutableStateOf<Editing?>(null) }
@@ -125,6 +131,31 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
                             modifier = Modifier.padding(end = 12.dp),
                         )
                         Text(formatEuros(f.amountCents), style = Numbers.merge(MaterialTheme.typography.bodyMedium))
+                    }
+                }
+            }
+        }
+
+        item { Header("Pagos aplazados", "+ Añadir aplazado") { editing = Editing.Plan(null) } }
+        if (plans.isEmpty()) item { CalmaCard { Empty("Compras a plazos: cuota, cuotas que quedan y cuándo se cobra la siguiente.") } }
+        plans.forEach { plan ->
+            item(key = "plan${plan.id}") {
+                val p = installmentProgress(plan, today)
+                CalmaCard {
+                    Column(Modifier.fillMaxWidth().clickable { editing = Editing.Plan(plan) }.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row {
+                            Text(plan.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            Text("${p.paid} de ${p.count}", style = Numbers.merge(MaterialTheme.typography.bodyMedium), color = if (p.finished) Calma.accent else Calma.ink)
+                        }
+                        ProgressBar(p.fraction, height = 6.dp)
+                        Text(
+                            p.nextDue?.let { "Próximo cobro: ${shortDate(it)} · ${formatEuros(plan.installmentCents)}" } ?: "Terminado",
+                            style = MaterialTheme.typography.bodySmall, color = if (p.finished) Calma.accent else Calma.ink,
+                        )
+                        Text(
+                            (if (p.finished) "" else "Quedan ${formatEuros(p.remainingCents)} · ") + "Intereses ${formatEuros(p.interestCents)}",
+                            style = MaterialTheme.typography.bodySmall, color = Calma.muted,
+                        )
                     }
                 }
             }
@@ -193,6 +224,22 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
             val p = (e.piggy ?: PiggyBankEntity(name = "", targetCents = 0, monthlyCents = 0, savedCents = 0, dueMonth = null))
                 .copy(name = v[0].trim(), targetCents = parseEuroAmount(v[1]) ?: 0, monthlyCents = parseEuroAmount(v[2]) ?: 0, savedCents = parseEuroAmount(v[3]) ?: 0, dueMonth = v[4].toIntOrNull())
             c.change { db.piggyBanks().upsert(p) }
+        }
+        is Editing.Plan -> FormDialog(
+            if (e.plan == null) "Nuevo pago aplazado" else "Editar aplazado",
+            listOf(
+                Field("Nombre (como sale en el banco)", e.plan?.name.orEmpty()),
+                moneyField("Importe de la compra (€)", e.plan?.totalCents),
+                moneyField("Cuota mensual (€)", e.plan?.installmentCents),
+                Field("Número de cuotas", e.plan?.count?.toString().orEmpty(), KeyboardType.Number) { (it.toIntOrNull() ?: 0) in 1..120 },
+                Field("Primera cuota (día/mes/año)", e.plan?.firstDate?.let(::formatDayMonthYear) ?: formatDayMonthYear(today)) { parseDayMonthYear(it) != null },
+            ),
+            onDismiss = { editing = null },
+            onDelete = e.plan?.let { p -> { c.change { db.installments().delete(p) } } },
+        ) { v ->
+            val p = (e.plan ?: InstallmentEntity(name = "", totalCents = 0, installmentCents = 0, count = 1, firstDate = today))
+                .copy(name = v[0].trim(), totalCents = parseEuroAmount(v[1]) ?: 0, installmentCents = parseEuroAmount(v[2]) ?: 0, count = v[3].toInt(), firstDate = parseDayMonthYear(v[4])!!)
+            c.change { db.installments().upsert(p) }
         }
         Editing.Savings -> FormDialog("Ahorro mensual", listOf(moneyField("Apartar al cobrar (€)", savings)), onDismiss = { editing = null }) { v ->
             c.change { settings.setSavingsMonthlyCents(parseEuroAmount(v[0]) ?: 0) }

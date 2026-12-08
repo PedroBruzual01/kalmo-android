@@ -64,6 +64,13 @@ class HomeStateTest {
     }
 
     @Test
+    fun installmentDueThisCycleIsSetAsideLikeAFixed() {
+        val phone = app.finanzas.data.InstallmentEntity(name = "Móvil", totalCents = 59900, installmentCents = 5240, count = 12, firstDate = LocalDate.of(2026, 10, 5))
+        val s = buildHomeState(inputs(listOf(movement(amountCents = 136000, kind = Kind.INCOME, at = on(LocalDate.of(2026, 11, 28))).copy(incomeType = IncomeType.SALARY))).copy(installments = listOf(phone)))
+        assertEquals(136000 - 3990 - 5240 - 5000 - 30000L, s.summary.availableCents)
+    }
+
+    @Test
     fun beforeSalaryArrivesUsesApproximateSalary() {
         val s = buildHomeState(inputs(emptyList(), salaries = emptyList(), salaryApprox = 200000))
         assertEquals(200000 - 3990 - 5000 - 30000L, s.summary.availableCents)
