@@ -78,6 +78,20 @@ class HomeStateTest {
     }
 
     @Test
+    fun everythingFixedThisMonthIsAddedUpWithItsParts() {
+        val phone = app.finanzas.data.InstallmentEntity(name = "Móvil", totalCents = 59900, installmentCents = 5240, count = 12, firstDate = LocalDate.of(2026, 10, 5))
+        val garage = app.finanzas.data.PeriodicEntity(name = "Cochera", amountCents = 15000, everyMonths = 3, chargeDate = LocalDate.of(2026, 10, 15))
+        val s = buildHomeState(inputs(emptyList()).copy(installments = listOf(phone), periodics = listOf(garage)))
+        assertEquals(
+            listOf("Fijos" to 3990L, "Aplazados" to 5240L, "Cada X meses" to 5000L, "Huchas" to 5000L, "Ahorro" to 30000L),
+            s.commitments,
+        )
+        assertEquals(49230L, s.committedCents)
+        // Sin aplazados ni pagos cada X meses, no salen.
+        assertEquals(listOf("Fijos", "Huchas", "Ahorro"), buildHomeState(inputs(emptyList())).commitments.map { it.first })
+    }
+
+    @Test
     fun beforeSalaryArrivesUsesApproximateSalary() {
         val s = buildHomeState(inputs(emptyList(), salaries = emptyList(), salaryApprox = 200000))
         assertEquals(200000 - 3990 - 5000 - 30000L, s.summary.availableCents)

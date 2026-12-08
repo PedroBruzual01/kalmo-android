@@ -112,14 +112,29 @@ private fun Hero(state: HomeState, modifier: Modifier = Modifier) {
     val s = state.summary
     CalmaCard(modifier, padding = 24.dp) {
         Spacer(Modifier.height(20.dp))
-        Text("Te quedan", style = MaterialTheme.typography.bodyMedium, color = Calma.muted)
-        AnimatedEuros(
-            s.remainingCents, decimals = false,
-            style = Numbers.merge(MaterialTheme.typography.displayLarge),
-            color = animateColorAsState(if (s.remainingCents < 0) Calma.warnText else Calma.ink, label = "remainingColor").value,
-        )
-        Text("≈ ${formatEuros(s.perDayCents, decimals = false)} al día · ${s.daysLeft} ${if (s.daysLeft == 1) "día" else "días"}", style = MaterialTheme.typography.bodyMedium, color = Calma.muted)
+        // Primero lo comprometido del mes (fijos, cuotas, lo que se aparta y el ahorro); debajo, más pequeño, lo libre para gastar.
+        Text("Fijo este mes", style = MaterialTheme.typography.bodyMedium, color = Calma.muted)
+        AnimatedEuros(state.committedCents, style = Numbers.merge(MaterialTheme.typography.displayMedium), color = Calma.ink)
+        Spacer(Modifier.height(6.dp))
+        state.commitments.forEach { (name, cents) ->
+            Row {
+                Text(name, style = MaterialTheme.typography.bodySmall, color = Calma.muted, modifier = Modifier.weight(1f))
+                Text(formatEuros(cents), style = Numbers.merge(MaterialTheme.typography.bodySmall), color = Calma.muted)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = Calma.line)
         Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("Te quedan para gastar", style = MaterialTheme.typography.bodyMedium, color = Calma.muted, modifier = Modifier.weight(1f))
+            AnimatedEuros(
+                s.remainingCents, decimals = false,
+                style = Numbers.merge(MaterialTheme.typography.titleLarge),
+                color = animateColorAsState(if (s.remainingCents < 0) Calma.warnText else Calma.ink, label = "remainingColor").value,
+            )
+        }
+        Text("≈ ${formatEuros(s.perDayCents, decimals = false)} al día · ${s.daysLeft} ${if (s.daysLeft == 1) "día" else "días"}", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+        Spacer(Modifier.height(10.dp))
         ProgressBar(s.progress, color = if (s.progress >= 1f) Calma.warnBar else Calma.accent)
         Spacer(Modifier.height(6.dp))
         Row {

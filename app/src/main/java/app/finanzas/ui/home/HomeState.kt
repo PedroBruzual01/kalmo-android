@@ -45,8 +45,11 @@ data class HomeState(
     val warnings: List<String>,
     /** Saldo de cada cuenta con saldo conocido; vacío si el usuario aún no ha puesto ninguno. */
     val balances: List<AccountBalance> = emptyList(),
+    /** Lo fijo del mes por partes ("Fijos", "Aplazados"…), solo las que tienen importe. */
+    val commitments: List<Pair<String, Long>> = emptyList(),
 ) {
     val totalCents: Long get() = balances.sumOf { it.cents }
+    val committedCents: Long get() = commitments.sumOf { it.second }
 }
 
 fun MovementEntity.localDate(zone: ZoneId = ZoneId.systemDefault()): LocalDate = occurredAt.atZone(zone).toLocalDate()
@@ -55,10 +58,18 @@ fun MovementEntity.localDate(zone: ZoneId = ZoneId.systemDefault()): LocalDate =
 fun buildHomeState(i: HomeInputs): HomeState {
     val cycle = currentCycle(i.today, i.salaries.map { it.date })
     val inCycle = i.movements.filter { it.localDate(i.zone) in cycle }
+    val commitments = listOf(
+        "Fijos" to i.fixed.sumOf { it.amountCents },
+        "Aplazados" to app.finanzas.budget.installmentsDueIn(i.installments, cycle),
+        "Cada X meses" to i.periodics.sumOf { app.finanzas.budget.periodicProgress(it, i.today).monthlyCents },
+        "Huchas" to i.piggies.sumOf { it.monthlyCents },
+        "Ahorro" to i.savingsCents,
+    ).filter { it.second > 0 }
+    fun part(name: String) = commitments.firstOrNull { it.first == name }?.second ?: 0L
     var input = aggregate(
         inCycle,
-        fixedCents = i.fixed.sumOf { it.amountCents } + app.finanzas.budget.installmentsDueIn(i.installments, cycle),
-        piggyCents = i.piggies.sumOf { it.monthlyCents } + i.periodics.sumOf { app.finanzas.budget.periodicProgress(it, i.today).monthlyCents },
+        fixedCents = part("Fijos") + part("Aplazados"),
+        piggyCents = part("Cada X meses") + part("Huchas"),
         savingsCents = i.savingsCents,
         today = i.today,
         cycle = cycle,
@@ -81,5 +92,6 @@ fun buildHomeState(i: HomeInputs): HomeState {
             .sortedByDescending { it.occurredAt },
         warnings = warnings,
         balances = accountBalances(i.accounts, i.movements),
+        commitments = commitments,
     )
 }
