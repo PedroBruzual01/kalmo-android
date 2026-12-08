@@ -54,6 +54,7 @@ import app.finanzas.ui.components.ProgressBar
 import app.finanzas.ui.components.ScreenTitle
 import app.finanzas.ui.components.SectionLabel
 import app.finanzas.ui.components.dayField
+import app.finanzas.ui.components.dateField
 import app.finanzas.ui.components.moneyField
 import app.finanzas.ui.components.shortDate
 import app.finanzas.ui.home.HomeState
@@ -232,7 +233,7 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
                 moneyField("Importe de la compra (€)", e.plan?.totalCents),
                 moneyField("Cuota mensual (€)", e.plan?.installmentCents),
                 Field("Número de cuotas", e.plan?.count?.toString().orEmpty(), KeyboardType.Number) { (it.toIntOrNull() ?: 0) in 1..120 },
-                Field("Primera cuota (día/mes/año)", e.plan?.firstDate?.let(::formatDayMonthYear) ?: formatDayMonthYear(today)) { parseDayMonthYear(it) != null },
+                dateField("Primera cuota", e.plan?.firstDate ?: today),
             ),
             onDismiss = { editing = null },
             onDelete = e.plan?.let { p -> { c.change { db.installments().delete(p) } } },

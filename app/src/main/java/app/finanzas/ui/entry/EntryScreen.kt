@@ -194,26 +194,8 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
 
 /** Calendario para elegir el día; los días futuros no se pueden marcar. */
 @Composable
-private fun EntryDatePicker(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
-    // El calendario trabaja en milisegundos UTC a medianoche.
-    val todayUtc = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= todayUtc
-            override fun isSelectableYear(year: Int) = year <= LocalDate.now().year
-        },
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) } ?: onDismiss()
-            }) { Text("Aceptar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    ) { DatePicker(state) }
-}
+private fun EntryDatePicker(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) =
+    app.finanzas.ui.components.CalendarDialog(initial, latest = LocalDate.now(), onDismiss = onDismiss, onPick = onPick)
 
 @Composable
 private fun chipColors() = FilterChipDefaults.filterChipColors(
