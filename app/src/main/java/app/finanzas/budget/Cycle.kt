@@ -42,3 +42,14 @@ fun currentCycle(today: LocalDate, salaryDates: List<LocalDate>): CycleRange {
     val anchor = if (start.dayOfMonth >= 20) start.withDayOfMonth(1) else start.minusMonths(1).withDayOfMonth(1)
     return CycleRange(start, anchor.plusMonths(1).withDayOfMonth(END_DAY))
 }
+
+/** Medio mes: desde un borde del periodo cae seguro dentro del periodo vecino. */
+private const val HALF_MONTH = 15L
+
+/** El periodo de antes: acaba el día anterior a este y empieza en su nómina (o el 27). */
+fun previousCycle(c: CycleRange, salaryDates: List<LocalDate>): CycleRange =
+    CycleRange(currentCycle(c.start.minusDays(HALF_MONTH), salaryDates).start, c.start.minusDays(1))
+
+/** El periodo de después: empieza el día siguiente a este. */
+fun nextCycle(c: CycleRange, salaryDates: List<LocalDate>): CycleRange =
+    CycleRange(c.endInclusive.plusDays(1), currentCycle(c.endInclusive.plusDays(HALF_MONTH), salaryDates).endInclusive)

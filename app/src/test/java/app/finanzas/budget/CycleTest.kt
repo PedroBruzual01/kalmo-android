@@ -77,3 +77,22 @@ class CycleBonusTest {
         currentCycle(d(2027, 1, 5), listOf(d(2026, 11, 28), d(2027, 1, 1))).start,
     )
 }
+
+class CycleNavigationTest {
+    private fun d(y: Int, m: Int, day: Int) = LocalDate.of(y, m, day)
+    private val salaries = listOf(d(2026, 10, 28), d(2026, 11, 28))
+
+    @Test
+    fun previousPeriodEndsTheDayBeforeAndStartsOnItsSalary() {
+        val now = currentCycle(d(2026, 12, 8), salaries)
+        assertEquals(CycleRange(d(2026, 10, 28), d(2026, 11, 27)), previousCycle(now, salaries))
+        // Sin nómina ese mes: desde el 27.
+        assertEquals(CycleRange(d(2026, 9, 27), d(2026, 10, 27)), previousCycle(previousCycle(now, salaries), salaries))
+    }
+
+    @Test
+    fun nextPeriodGoesBackToWhereWeWere() {
+        val now = currentCycle(d(2026, 12, 8), salaries)
+        assertEquals(now, nextCycle(previousCycle(now, salaries), salaries))
+    }
+}

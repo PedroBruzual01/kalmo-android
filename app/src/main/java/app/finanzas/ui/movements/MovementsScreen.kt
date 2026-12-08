@@ -38,19 +38,34 @@ import app.finanzas.domain.formatEuros
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import java.time.LocalDate
+import app.finanzas.budget.CycleRange
+import app.finanzas.budget.nextCycle
+import app.finanzas.budget.previousCycle
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import app.finanzas.ui.components.shortDate
 
 @Composable
-fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEntity) -> Unit, contentPadding: PaddingValues, cycle: app.finanzas.budget.CycleRange? = null) {
+fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEntity) -> Unit, contentPadding: PaddingValues, cycle: CycleRange? = null) {
     val container = LocalContainer.current
     var query by remember { mutableStateOf("") }
     var byCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val flow = remember(query) { if (query.isBlank()) container.db.movements().observeAll() else container.db.movements().search(query.trim()) }
-    val movements by flow.collectAsState(initial = emptyList())
+    val all by flow.collectAsState(initial = emptyList())
+    val salaryDates by remember { container.db.salaries().observeAll() }.collectAsState(initial = emptyList())
+    val dates = salaryDates.map { it.date }
     val today = LocalDate.now()
+    // Periodo que se mira (de nómina a nómina); null = el actual. Al buscar se ven todos los periodos.
+    var picked by remember { mutableStateOf<CycleRange?>(null) }
+    val period = picked ?: cycle
+    val searching = query.isNotBlank()
+    // `all` sigue entero para «tu parte»/«de Lidl» aunque la devolución caiga en otro periodo.
+    val movements = if (searching || period == null) all else all.filter { it.localDate() in period }
     val byDay = movements.groupBy { it.localDate() }
 
     LazyColumn(
@@ -74,14 +89,25 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
                 }
             }
         }
+        if (!searching && period != null) item {
+            val isCurrent = cycle == null || period == cycle
+            fun label(d: LocalDate) = shortDate(d) + if (d.year != today.year) " ${d.year}" else ""
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { picked = previousCycle(period, dates) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Periodo anterior") }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${label(period.start)} – ${label(period.endInclusive)}", style = MaterialTheme.typography.titleSmall)
+                    if (isCurrent) Text("Periodo actual", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+                }
+                IconButton(onClick = { picked = nextCycle(period, dates).takeIf { it != cycle } }, enabled = !isCurrent) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Periodo siguiente")
+                }
+            }
+        }
         if (movements.isEmpty()) item {
-            Text(if (query.isBlank()) "Todavía no hay movimientos." else "Nada coincide con «$query».", color = Calma.muted, style = MaterialTheme.typography.bodyMedium)
+            Text(if (searching) "Nada coincide con «$query»." else "No hay movimientos en este periodo.", color = Calma.muted, style = MaterialTheme.typography.bodyMedium)
         }
         if (byCategory) {
-            // Por categoría, solo el periodo actual (de nómina a nómina): si no, los totales mezclarían meses.
-            val inPeriod = movements.filter { cycle == null || it.localDate() in cycle }
-            if (cycle != null) item { Text("${shortDate(cycle.start)} – ${shortDate(cycle.endInclusive)}", style = MaterialTheme.typography.bodySmall, color = Calma.muted) }
-            groupByCategory(inPeriod, categories.mapValues { it.value.name }).forEach { g ->
+            groupByCategory(movements, categories.mapValues { it.value.name }).forEach { g ->
                 item(key = "cat-${g.title}") {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
                         SectionLabel(g.title, Modifier.weight(1f))
@@ -90,7 +116,7 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
                     CalmaCard {
                         g.movements.forEachIndexed { i, m ->
                             val cat = m.categoryId?.let { categories[it] }
-                            val detail = listOfNotNull(shortDate(m.localDate()), refundDetail(m, movements)).joinToString(" · ")
+                            val detail = listOfNotNull(shortDate(m.localDate()), refundDetail(m, all)).joinToString(" · ")
                             MovementRow(m, cat?.name, cat?.iconKey, showDivider = i > 0, detail = detail) { onOpen(m) }
                         }
                     }
@@ -100,13 +126,13 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
             item(key = day.toString()) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
                     SectionLabel(dayTitle(day, today), Modifier.weight(1f))
-                    val spent = daySpent(ms, movements)
+                    val spent = daySpent(ms, all)
                     if (spent > 0) Text(formatEuros(-spent), style = Numbers.merge(MaterialTheme.typography.labelMedium), color = Calma.muted)
                 }
                 CalmaCard {
                     ms.forEachIndexed { i, m ->
                         val cat = m.categoryId?.let { categories[it] }
-                        MovementRow(m, cat?.name, cat?.iconKey, showDivider = i > 0, detail = refundDetail(m, movements)) { onOpen(m) }
+                        MovementRow(m, cat?.name, cat?.iconKey, showDivider = i > 0, detail = refundDetail(m, all)) { onOpen(m) }
                     }
                 }
             }
