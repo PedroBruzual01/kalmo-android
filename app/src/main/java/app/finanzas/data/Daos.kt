@@ -45,6 +45,10 @@ interface MovementDao {
     @Query("SELECT * FROM movements WHERE status != 'DISCARDED' ORDER BY occurredAt DESC")
     fun observeAll(): Flow<List<MovementEntity>>
 
+    /** Eliminados y «no es gasto»: se conservan y se pueden recuperar. */
+    @Query("SELECT * FROM movements WHERE status = 'DISCARDED' ORDER BY occurredAt DESC")
+    fun observeDiscarded(): Flow<List<MovementEntity>>
+
     /** Candidatos para fusionar duplicados y emparejar traspasos. */
     @Query("SELECT * FROM movements WHERE occurredAt >= :from AND status != 'DISCARDED' AND source != 'MANUAL' ORDER BY occurredAt DESC")
     suspend fun recentCapturedSince(from: Instant): List<MovementEntity>

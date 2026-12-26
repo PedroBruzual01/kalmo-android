@@ -64,7 +64,7 @@ fun dueCharges(
     }
     return all.mapNotNull { c ->
         val mine = linked.filter(c::owns)
-        val answered = mine.any { abs(ChronoUnit.DAYS.between(c.date, it.occurredAt.atZone(zone).toLocalDate())) <= CHARGE_WINDOW_DAYS }
+        val answered = mine.any { it.notificationKey == c.key || abs(ChronoUnit.DAYS.between(c.date, it.occurredAt.atZone(zone).toLocalDate())) <= CHARGE_WINDOW_DAYS }
         if (answered) null
         else c.copy(account = mine.filter { it.status != Status.DISCARDED && it.account != null }.maxByOrNull { it.occurredAt }?.account)
     }.sortedBy { it.date }

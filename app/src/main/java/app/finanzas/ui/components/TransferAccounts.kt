@@ -26,7 +26,7 @@ fun TransferAccounts(accounts: List<AccountEntity>, from: String?, to: String?, 
 }
 
 @Composable
-private fun AccountChips(accounts: List<AccountEntity>, selected: String?, onPick: (String) -> Unit) =
+fun AccountChips(accounts: List<AccountEntity>, selected: String?, onPick: (String) -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         accounts.forEach { a ->
             FilterChip(

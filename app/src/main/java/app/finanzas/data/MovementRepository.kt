@@ -2,6 +2,7 @@ package app.finanzas.data
 
 import androidx.room.withTransaction
 import app.finanzas.budget.CHARGE_WINDOW_DAYS
+import app.finanzas.budget.DUE_PREFIX
 import app.finanzas.budget.DueCharge
 import app.finanzas.budget.IncomeChoice
 import app.finanzas.budget.matchesCharge
@@ -124,8 +125,10 @@ class MovementRepository(private val db: AppDatabase) {
         val other = m.transferPairId?.let { db.movements().get(it) }?.takeIf { it.status != Status.DISCARDED }
             ?: looseSide(otherAccount, opposite, m.amountCents, m.occurredAt, except = m.id)
         val otherId = other?.id ?: db.movements().insertIgnore(transferSide(m.amountCents, otherAccount, opposite, m.occurredAt))
+        // Si se cambió la fecha, se mueven los dos lados; si no, cada uno conserva la hora de su banco.
+        val moved = db.movements().get(m.id)?.occurredAt != m.occurredAt
         val saved = other ?: db.movements().get(otherId)!!
-        db.movements().update(side(saved, opposite).copy(transferPairId = m.id))
+        db.movements().update(side(saved, opposite).copy(transferPairId = m.id, occurredAt = if (moved) m.occurredAt else saved.occurredAt))
         db.movements().update(side(m, m.direction).copy(transferPairId = otherId))
     }
 
@@ -141,7 +144,7 @@ class MovementRepository(private val db: AppDatabase) {
     /** Al dejar de ser traspaso, el otro lado desaparece si lo puso la app; si lo dijo el banco, se queda suelto. */
     private suspend fun releasePair(id: Long) {
         val pair = db.movements().get(id)?.transferPairId?.let { db.movements().get(it) } ?: return
-        db.movements().update(if (pair.notificationKey == null && pair.source == Source.MANUAL) pair.copy(status = Status.DISCARDED) else pair.copy(transferPairId = null))
+        if (pair.notificationKey == null && pair.source == Source.MANUAL) db.movements().delete(pair) else db.movements().update(pair.copy(transferPairId = null))
     }
 
     /** Guarda una edición manual: queda confirmada y, si es un gasto con comercio, enseña su categoría. */
@@ -166,6 +169,19 @@ class MovementRepository(private val db: AppDatabase) {
         db.movements().update(m.copy(status = Status.DISCARDED))
         // Un traspaso son dos lados: quitar solo uno descuadraría la otra cuenta.
         m.transferPairId?.let { db.movements().get(it) }?.let { db.movements().update(it.copy(status = Status.DISCARDED)) }
+    }
+
+    /**
+     * Recupera un movimiento descartado (los dos lados, si era un traspaso). Al deshacer vuelve al estado que tenía (`status`);
+     * desde la lista, lo capturado vuelve al repaso, para decir qué fue, y lo escrito a mano queda confirmado.
+     */
+    suspend fun restore(id: Long, status: Status? = null) = db.withTransaction {
+        val m = db.movements().get(id)?.takeIf { it.status == Status.DISCARDED } ?: return@withTransaction
+        // «Este mes no» (cobro sin cuenta) no era dinero movido: se borra la respuesta y se vuelve a preguntar.
+        if (m.account == null && m.notificationKey?.startsWith(DUE_PREFIX) == true) return@withTransaction db.movements().delete(m)
+        val to = status ?: if (m.source == Source.MANUAL || m.kind == Kind.TRANSFER) Status.CONFIRMED else Status.PENDING
+        db.movements().update(m.copy(status = to))
+        m.transferPairId?.let { db.movements().get(it) }?.let { db.movements().update(it.copy(status = to)) }
     }
 }
 

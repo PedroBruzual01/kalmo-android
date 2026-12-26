@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,7 +55,7 @@ import androidx.compose.ui.graphics.Color
 import app.finanzas.ui.components.shortDate
 
 @Composable
-fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEntity) -> Unit, contentPadding: PaddingValues, cycle: CycleRange? = null) {
+fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEntity) -> Unit, onDiscarded: () -> Unit, contentPadding: PaddingValues, cycle: CycleRange? = null) {
     val container = LocalContainer.current
     var query by remember { mutableStateOf("") }
     var byCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -75,7 +76,12 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = contentPadding.calculateTopPadding() + 20.dp, bottom = contentPadding.calculateBottomPadding() + 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { ScreenTitle("Movimientos") }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ScreenTitle("Movimientos", modifier = Modifier.weight(1f))
+                TextButton(onDiscarded) { Text("Descartados", color = Calma.muted) }
+            }
+        }
         item {
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),

@@ -70,6 +70,13 @@ import app.finanzas.ui.limits.LimitsScreen
 import app.finanzas.ui.settings.SettingsScreen
 import app.finanzas.ui.stats.StatsScreen
 import androidx.compose.foundation.layout.ColumnScope
+import app.finanzas.ui.movements.DiscardedScreen
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import app.finanzas.ui.movements.EditMovementSheet
 import app.finanzas.ui.movements.MovementsScreen
 import app.finanzas.ui.review.ReviewScreen
@@ -85,6 +92,7 @@ object Routes {
     const val STATS = "stats"
     const val SETTINGS = "settings"
     const val REVIEW = "review"
+    const val DISCARDED = "discarded"
     const val ENTRY = "entry?method={method}"
     fun entry(method: Method = Method.CARD) = "entry?method=${method.name}"
 }
@@ -125,8 +133,18 @@ fun AppRoot(
     val route = backStack?.destination?.route
     val openEdit: (MovementEntity, Kind?) -> Unit = { m, k -> editing = m.id to k }
 
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val onUndoable: Undoable = { message, undo ->
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            if (snackbar.showSnackbar(message, "Deshacer", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) container.change(undo)
+        }
+    }
+
     Scaffold(
         containerColor = Calma.background,
+        snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = { if (TABS.any { it.route == route }) BottomBar(route, nav) { nav.navigate(Routes.entry()) } },
     ) { padding ->
         val isTab: (String?) -> Boolean = { r -> TABS.any { it.route == r } }
@@ -138,9 +156,10 @@ fun AppRoot(
             composable(Routes.HOME) {
                 HomeScreen(home, categories, onReview = { nav.navigate(Routes.REVIEW) }, onOpenMovement = { openEdit(it, null) }, onSettings = { nav.navigate(Routes.SETTINGS) }, contentPadding = padding)
             }
-            composable(Routes.MOVEMENTS) { MovementsScreen(categories, { openEdit(it, null) }, padding, home?.cycle) }
+            composable(Routes.MOVEMENTS) { MovementsScreen(categories, { openEdit(it, null) }, { nav.navigate(Routes.DISCARDED) { launchSingleTop = true } }, padding, home?.cycle) }
+            composable(Routes.DISCARDED) { DiscardedScreen(onBack = { nav.popBackStack() }, contentPadding = padding) }
             composable(Routes.REVIEW) {
-                ReviewScreen(home, categories, onBack = { nav.popBackStack() }, onEdit = openEdit, onAdd = { nav.navigate(Routes.entry(it)) }, contentPadding = padding)
+                ReviewScreen(home, categories, onBack = { nav.popBackStack() }, onEdit = openEdit, onAdd = { nav.navigate(Routes.entry(it)) }, onUndoable = onUndoable, contentPadding = padding)
             }
             composable(Routes.LIMITS) { LimitsScreen(home, categoryList, padding) }
             composable(Routes.STATS) { StatsScreen(categoryList, onExport, padding) }
@@ -152,7 +171,7 @@ fun AppRoot(
         }
     }
 
-    editing?.let { (id, kind) -> EditMovementSheet(id, categoryList, kind) { editing = null } }
+    editing?.let { (id, kind) -> EditMovementSheet(id, categoryList, kind, onUndoable) { editing = null } }
 }
 
 @Composable

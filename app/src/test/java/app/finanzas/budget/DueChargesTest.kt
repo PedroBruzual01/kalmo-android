@@ -58,4 +58,11 @@ class DueChargesTest {
         val before = movement(at = noon(LocalDate.of(2026, 11, 5))).copy(fixedId = 1, account = Account.SABADELL)
         assertEquals(Account.SABADELL, due(listOf(before)).first { it.name == "Gimnasio" }.account)
     }
+
+    @Test
+    fun aConfirmedChargeMovedToAnotherDateIsNotAskedAgain() {
+        val c = due().first { it.name == "Gimnasio" }
+        val moved = movement(at = noon(LocalDate.of(2026, 12, 20)), key = c.key).copy(fixedId = 1)
+        assertEquals(false, due(listOf(moved)).any { it.name == "Gimnasio" })
+    }
 }

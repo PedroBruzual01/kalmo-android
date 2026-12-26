@@ -43,4 +43,15 @@ class EditTest {
         val s = movement(amountCents = 195000, kind = Kind.INCOME).copy(incomeType = IncomeType.SALARY)
         assertEquals(IncomeType.SALARY, editedMovement(s, Kind.INCOME, 195000, "Nómina", null, null, useThisMonth = false).incomeType)
     }
+
+    @Test
+    fun anotherDateKeepsTheTimeAndIsNeverInTheFuture() {
+        val utc = java.time.ZoneOffset.UTC
+        val original = java.time.Instant.parse("2026-12-04T21:30:00Z")
+        val now = java.time.Instant.parse("2026-12-10T09:00:00Z")
+        fun moved(d: Int) = movedTo(original, java.time.LocalDate.of(2026, 12, d), now, utc)
+        assertEquals(java.time.Instant.parse("2026-12-02T21:30:00Z"), moved(2))
+        assertEquals(original, moved(4))
+        assertEquals(now, moved(10))
+    }
 }

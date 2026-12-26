@@ -55,3 +55,6 @@ fun AppContainer.change(block: suspend AppContainer.() -> Unit) {
         afterChange()
     }
 }
+
+/** Enseña un aviso con «Deshacer» tras descartar algo; el bloque lo devuelve a como estaba. */
+typealias Undoable = (message: String, undo: suspend AppContainer.() -> Unit) -> Unit

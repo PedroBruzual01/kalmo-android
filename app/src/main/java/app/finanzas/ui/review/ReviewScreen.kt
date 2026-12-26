@@ -30,6 +30,7 @@ import app.finanzas.domain.Source
 import app.finanzas.domain.Method
 import app.finanzas.domain.formatEuros
 import app.finanzas.capture.accountLabel
+import app.finanzas.ui.Undoable
 import app.finanzas.ui.change
 import app.finanzas.ui.components.CalmaCard
 import app.finanzas.ui.components.LocalContainer
@@ -59,6 +60,7 @@ fun ReviewScreen(
     onBack: () -> Unit,
     onEdit: (MovementEntity, Kind?) -> Unit,
     onAdd: (Method) -> Unit,
+    onUndoable: Undoable,
     contentPadding: PaddingValues,
 ) {
     val container = LocalContainer.current
@@ -80,9 +82,9 @@ fun ReviewScreen(
         }
         val charges = state?.charges.orEmpty()
         if (charges.isNotEmpty()) item { SectionLabel("Cobros por confirmar (${charges.size})") }
-        items(charges, key = { it.key }) { c -> ChargeItem(c, Modifier.animateItem()) }
+        items(charges, key = { it.key }) { c -> ChargeItem(c, onUndoable, Modifier.animateItem()) }
         if (pending.isNotEmpty()) item { SectionLabel("Por revisar (${pending.size})") }
-        items(pending, key = { it.id }) { m -> PendingItem(m, categories, onEdit, Modifier.animateItem()) }
+        items(pending, key = { it.id }) { m -> PendingItem(m, categories, onEdit, onUndoable, Modifier.animateItem()) }
         item {
             SectionLabel("¿Algo que no haya visto?")
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,7 +104,7 @@ fun ReviewScreen(
 /** Un cobro previsto cuyo día ya llegó y del que el banco no ha avisado. Hay que decir de qué cuenta salió. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChargeItem(c: DueCharge, modifier: Modifier = Modifier) {
+private fun ChargeItem(c: DueCharge, onUndoable: Undoable, modifier: Modifier = Modifier) {
     val container = LocalContainer.current
     val accounts by container.db.accounts().observeAll().collectAsState(initial = emptyList())
     var account by remember(c.key) { mutableStateOf(c.account) }
@@ -124,14 +126,18 @@ private fun ChargeItem(c: DueCharge, modifier: Modifier = Modifier) {
         }
         Column(Modifier.padding(top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PrimaryButton(if (account == null) "Elige la cuenta" else "Sí, se ha cobrado", { account?.let { a -> container.change { movements.confirmCharge(c, a) } } }, Modifier.fillMaxWidth(), enabled = account != null)
-            SecondaryButton("Este mes no", { container.change { movements.skipCharge(c) } }, Modifier.fillMaxWidth())
+            SecondaryButton("Este mes no", {
+                container.change { movements.skipCharge(c) }
+                onUndoable("No se volverá a preguntar por este cobro") { db.movements().byKey(c.key)?.let { movements.restore(it.id) } }
+            }, Modifier.fillMaxWidth())
         }
     }
 }
 
 @Composable
-private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>, onEdit: (MovementEntity, Kind?) -> Unit, modifier: Modifier = Modifier) {
+private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>, onEdit: (MovementEntity, Kind?) -> Unit, onUndoable: Undoable, modifier: Modifier = Modifier) {
     val container = LocalContainer.current
+    fun undo() = onUndoable("Movimiento descartado") { movements.restore(m.id, m.status) }
     val accounts by container.db.accounts().observeAll().collectAsState(initial = emptyList())
     CalmaCard(modifier) {
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Top) {
@@ -146,7 +152,7 @@ private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>
             ReviewActions(
                 "Extra al ahorro", { container.change { movements.classifyIncome(m.id, IncomeChoice.EXTRA_TO_SAVINGS, null) } },
                 "Devolución", { onEdit(m, Kind.REFUND) },
-                "Ignorar", { container.change { movements.classifyIncome(m.id, IncomeChoice.IGNORE, null) } },
+                "Ignorar", { container.change { movements.classifyIncome(m.id, IncomeChoice.IGNORE, null) }; undo() },
             )
         } else if (m.source == Source.BALANCE) {
             // Dinero que falta según el saldo del banco y del que no hubo aviso.
@@ -154,7 +160,7 @@ private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>
             ReviewActions(
                 "Fue un Bizum", { container.change { movements.markAsBizum(m.id) } },
                 "Otro gasto", { onEdit(m, null) },
-                "No es gasto", { container.change { movements.discard(m.id) } },
+                "No es gasto", { container.change { movements.discard(m.id) }; undo() },
             )
         } else {
             val cat = m.categoryId?.let { categories[it] }?.name
@@ -162,7 +168,7 @@ private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>
                 if (cat == null) "Elegir categoría" else "Aceptar · $cat",
                 { if (m.categoryId == null) onEdit(m, null) else container.change { movements.confirm(m.id, null) } },
                 "Cambiar", { onEdit(m, null) },
-                "No es gasto", { container.change { movements.discard(m.id) } },
+                "No es gasto", { container.change { movements.discard(m.id) }; undo() },
             )
         }
         // Dinero movido entre cuentas propias: ni gasto ni ingreso, pero cambia el saldo de las dos.

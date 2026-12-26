@@ -4,6 +4,9 @@ import app.finanzas.data.MovementEntity
 import app.finanzas.domain.Direction
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** Aplica lo editado en la hoja a un movimiento. Un traspaso guardado sin cambiar el tipo sigue siendo traspaso. */
 fun editedMovement(
@@ -47,4 +50,10 @@ fun refundDetail(m: MovementEntity, all: List<MovementEntity>): String? = when (
     Kind.EXPENSE -> yourShare(m, all)?.let { "tu parte ${app.finanzas.domain.formatEuros(it)}" }
     Kind.REFUND -> m.refundOfId?.let { id -> all.firstOrNull { it.id == id }?.merchant }?.let { "de $it" }
     else -> null
+}
+
+/** El mismo momento en otro día: conserva la hora, para que no cambie el orden, y nunca queda en el futuro. */
+fun movedTo(at: Instant, date: LocalDate, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Instant {
+    val old = at.atZone(zone)
+    return if (old.toLocalDate() == date) at else minOf(now, date.atTime(old.toLocalTime()).atZone(zone).toInstant())
 }

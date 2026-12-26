@@ -41,9 +41,17 @@ import app.finanzas.domain.Account
 import app.finanzas.domain.Direction
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
+import app.finanzas.domain.Source
 import app.finanzas.domain.formatEuros
 import app.finanzas.domain.parseEuroAmount
+import app.finanzas.ui.Undoable
 import app.finanzas.ui.change
+import app.finanzas.ui.components.AccountChips
+import app.finanzas.ui.components.CalendarDialog
+import app.finanzas.ui.components.dayTitle
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import java.time.LocalDate
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.PrimaryButton
 import app.finanzas.ui.components.SectionLabel
@@ -56,9 +64,9 @@ import app.finanzas.ui.theme.Calma
 
 private val KINDS = listOf(Kind.EXPENSE to "Gasto", Kind.INCOME to "Ingreso", Kind.REFUND to "Devolución", Kind.TRANSFER to "Traspaso")
 
-/** Editar cualquier movimiento: importe, concepto, categoría, tipo, nota, o eliminarlo. */
+/** Editar cualquier movimiento: importe, concepto, cuenta, fecha, categoría, tipo, nota, o eliminarlo. */
 @Composable
-fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, presetKind: Kind? = null, onDismiss: () -> Unit) {
+fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, presetKind: Kind? = null, onUndoable: Undoable, onDismiss: () -> Unit) {
     val container = LocalContainer.current
     var original by remember { mutableStateOf<MovementEntity?>(null) }
     LaunchedEffect(movementId) { original = container.db.movements().get(movementId) }
@@ -70,6 +78,9 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
     var kind by remember(m.id) { mutableStateOf(presetKind ?: m.kind) }
     var categoryId by remember(m.id) { mutableStateOf(m.categoryId) }
     var useThisMonth by remember(m.id) { mutableStateOf(m.incomeType == IncomeType.EXTRA_USED) }
+    var account by remember(m.id) { mutableStateOf(m.account) }
+    var date by remember(m.id) { mutableStateOf(m.localDate()) }
+    var pickingDate by remember { mutableStateOf(false) }
     var refundOfId by remember(m.id) { mutableStateOf(m.refundOfId) }
     var expenses by remember(m.id) { mutableStateOf(emptyList<MovementEntity>()) }
     LaunchedEffect(m.id) { expenses = container.db.movements().expensesBefore(m.occurredAt) }
@@ -84,6 +95,9 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
         if (m.direction == Direction.OUT) { from = m.account; to = other } else { from = other; to = m.account }
     }
     val cents = parseEuroAmount(amount)
+    // Lo que avisó el banco no pudo pasar después del aviso; moverlo más tarde lo restaría dos veces del saldo.
+    val latest = if (m.source == Source.MANUAL) LocalDate.now() else m.localDate()
+    if (pickingDate) CalendarDialog(date, latest = latest, onDismiss = { pickingDate = false }) { date = it; pickingDate = false }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Calma.surface) {
         Column(
@@ -104,7 +118,16 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
                 isError = cents == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(16.dp),
             )
             if (kind == Kind.TRANSFER) TransferAccounts(accounts, from, to) { f, t -> from = f; to = t }
-            else OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Concepto") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+            else {
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Concepto") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+                SectionLabel("Cuenta")
+                AccountChips(accounts, account) { account = it }
+            }
+            SectionLabel("Fecha")
+            FilterChip(
+                false, { pickingDate = true }, label = { Text(dayTitle(date, LocalDate.now())) },
+                leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = "Cambiar fecha") },
+            )
             if (kind == Kind.REFUND && expenses.isNotEmpty()) {
                 SectionLabel("¿De qué gasto?")
                 Text("Elige la compra que te devuelven: contará solo tu parte.", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
@@ -152,12 +175,12 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
             }
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Nota (opcional)") }, shape = RoundedCornerShape(16.dp))
             PrimaryButton("Guardar", enabled = cents != null && cents > 0 && (kind != Kind.TRANSFER || (from != null && to != null && from != to)), modifier = Modifier.fillMaxWidth(), onClick = {
-                val updated = editedMovement(m, kind, cents ?: m.amountCents, name, note, categoryId, useThisMonth, refundOfId)
+                val updated = editedMovement(m, kind, cents ?: m.amountCents, name, note, categoryId, useThisMonth, refundOfId).copy(account = account, occurredAt = movedTo(m.occurredAt, date))
                 val (f, t) = from to to
                 container.change { if (kind == Kind.TRANSFER) movements.saveTransfer(updated, f!!, t!!) else movements.saveEdit(updated) }
                 onDismiss()
             })
-            TextButton(onClick = { container.change { movements.discard(m.id) }; onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = { container.change { movements.discard(m.id) }; onDismiss(); onUndoable("Movimiento eliminado") { movements.restore(m.id, m.status) } }, modifier = Modifier.fillMaxWidth()) {
                 Text("Eliminar", color = Calma.warnText)
             }
         }
