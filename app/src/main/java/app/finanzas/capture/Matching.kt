@@ -11,9 +11,16 @@ val DUPLICATE_WINDOW: Duration = Duration.ofMinutes(5)
 /** Un traspaso entre bancos puede tardar (fin de semana, no inmediata). */
 val TRANSFER_WINDOW: Duration = Duration.ofHours(72)
 
+/** Una anulación llega el mismo día. Más tarde es una devolución: la compra existió y se pregunta como ingreso. */
+val CANCEL_WINDOW: Duration = Duration.ofHours(24)
+
+/** Nota que llevan las compras que anuló el banco (están descartadas). */
+const val CANCELLED_NOTE = "Compra anulada"
+
 /** Wallet y el banco avisan del mismo pago: mismo importe, fuentes distintas, casi a la vez. */
 fun isSamePayment(a: ParsedEvent, b: ParsedEvent): Boolean =
     a.direction == Direction.OUT && b.direction == Direction.OUT &&
+        (a.account == null || b.account == null || a.account == b.account) &&
         a.amountCents == b.amountCents &&
         a.source != b.source &&
         Duration.between(a.postedAt, b.postedAt).abs() <= DUPLICATE_WINDOW

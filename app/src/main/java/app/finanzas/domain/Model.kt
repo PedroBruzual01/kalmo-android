@@ -46,4 +46,8 @@ data class ParsedEvent(
     val approximate: Boolean = false,
     /** Saldo de la cuenta tras este movimiento, si el aviso lo dice ("Saldo de EUR: 1.525,96 €"). */
     val balanceCents: Long? = null,
+    /** El banco dice que una compra se ha anulado: hay que quitar esa compra, no apuntar un ingreso. */
+    val reversal: Boolean = false,
+    /** Importe en la moneda original si no fue en euros ("13,76 US$"); se guarda como nota. */
+    val originalAmount: String? = null,
 )

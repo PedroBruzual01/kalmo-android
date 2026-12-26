@@ -173,6 +173,9 @@ interface AccountDao {
     /** El saldo que dice un aviso solo cuenta si es más reciente que el que ya hay. */
     @Query("UPDATE accounts SET balanceCents = :cents, balanceAt = :at WHERE `key` = :key AND (balanceAt IS NULL OR balanceAt < :at)")
     suspend fun updateBalanceIfNewer(key: String, cents: Long, at: Instant)
+
+    @Query("UPDATE accounts SET balanceCents = balanceCents + :cents WHERE `key` = :key")
+    suspend fun addToBalance(key: String, cents: Long)
 }
 
 @Dao
@@ -182,6 +185,10 @@ interface RawNotificationDao {
     @Query("SELECT * FROM raw_notifications ORDER BY postedAt DESC LIMIT 300") fun observeRecent(): Flow<List<RawNotificationEntity>>
     @Query("SELECT COUNT(*) FROM raw_notifications") suspend fun count(): Int
     @Query("SELECT COUNT(*) FROM raw_notifications WHERE parsed = 1 AND noticeId = :noticeId") suspend fun parsedCount(noticeId: String): Int
+
+    /** Avisos de esa app guardados antes que `beforeId`, entre dos momentos. */
+    @Query("SELECT * FROM raw_notifications WHERE pkg = :pkg AND id < :beforeId AND postedAt BETWEEN :from AND :to")
+    suspend fun earlier(pkg: String, from: Instant, to: Instant, beforeId: Long): List<RawNotificationEntity>
 }
 
 @Dao

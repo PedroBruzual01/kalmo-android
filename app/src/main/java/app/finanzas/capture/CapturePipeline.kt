@@ -20,6 +20,9 @@ import kotlinx.coroutines.sync.withLock
 /** La clave de Android del aviso, sin la huella del texto que añade CaptureService (la clave de Android ya contiene '|'). */
 fun noticeId(key: String): String = key.substringBeforeLast('|')
 
+/** Los bancos separan el importe del € con espacios que no se parten: aquí pasan a ser normales. */
+private fun plainSpaces(s: String) = s.replace('\u00A0', ' ').replace('\u202F', ' ')
+
 typealias NotificationParser = (pkg: String, title: String, text: String, postedAt: Instant, key: String) -> ParsedEvent?
 
 /** Lo que el canal de captura necesita mostrar al usuario. La implementación real usa notificaciones de Android. */
@@ -51,14 +54,16 @@ class CapturePipeline(
         val bank = db.accounts().byPkg(pkg)
         // Un texto que el intérprete no sabe leer no debe tumbar la captura: queda solo en bruto.
         val parsed = runCatching {
-            parse(pkg, title, text, postedAt, key) ?: bank?.let { GenericParser.parse(title, text, postedAt, key) }
+            parse(pkg, plainSpaces(title), plainSpaces(text), postedAt, key) ?: bank?.let { GenericParser.parse(plainSpaces(title), plainSpaces(text), postedAt, key) }
         }.getOrNull() ?: return@withLock
-        val ev = parsed.copy(account = parsed.account ?: bank?.key ?: accountFromHint(parsed.accountHint))
+        val ev = withAccount(parsed, bank?.key)
         // Wallet tiene un aviso por pago y lo republica o renombra más tarde: si ya se entendió, es el mismo pago.
         // Revolut no: reutiliza el mismo aviso de Android para pagos distintos.
         val seen = ev.source == Source.WALLET && db.rawNotifications().parsedCount(notice) > 0
         db.rawNotifications().markParsed(rawId)
-        if (!seen && db.movements().byKey(key) == null && !confirmsTransfer(ev) && !confirmsCharge(ev)) {
+        if (ev.reversal) {
+            if (!seen && db.movements().byKey(key) == null) onReversal(ev, pkg, rawId)
+        } else if (!seen && db.movements().byKey(key) == null && !confirmsTransfer(ev) && !confirmsCharge(ev)) {
             val recent = db.movements().recentCapturedSince(postedAt.minus(TRANSFER_WINDOW))
             when (ev.direction) {
                 Direction.OUT -> onOutgoing(ev, recent)
@@ -89,6 +94,46 @@ class CapturePipeline(
         }
         db.accounts().updateBalanceIfNewer(key, real, ev.postedAt)
     }
+
+    private suspend fun withAccount(ev: ParsedEvent, bankKey: String?) = ev.copy(account = ev.account ?: bankKey ?: accountFromHint(ev.accountHint))
+
+    /**
+     * Compra anulada: se descarta la compra (se puede recuperar) y el dinero vuelve al saldo. El banco y Wallet avisan los dos de la
+     * misma anulación, a veces con minutos de diferencia y con otra compra igual en medio: por eso se cuentan los avisos de cada
+     * uno. Si ya hay más compras anuladas que avisos previos de esta app, este aviso habla de una que ya se quitó.
+     */
+    private suspend fun onReversal(ev: ParsedEvent, pkg: String, rawId: Long) {
+        val since = ev.postedAt.minus(CANCEL_WINDOW)
+        val before = db.rawNotifications().earlier(pkg, since, ev.postedAt, rawId).mapNotNull { r ->
+            runCatching { parse(r.pkg, plainSpaces(r.title), plainSpaces(r.text), r.postedAt, "") }.getOrNull()?.takeIf { it.reversal && it.amountCents == ev.amountCents }
+        }.map { withAccount(it, ev.account.takeIf { _ -> it.accountHint == null }) }.filter { it.account == ev.account }.distinctBy { it.postedAt }
+        if (before.any { it.postedAt == ev.postedAt }) return // Android ha vuelto a publicar el mismo aviso
+        val same = db.movements().all().filter {
+            it.kind == Kind.EXPENSE && it.source != Source.MANUAL && it.source != Source.BALANCE && it.account == ev.account &&
+                it.amountCents == ev.amountCents && it.occurredAt >= since && it.occurredAt <= ev.postedAt
+        }
+        if (same.count(::isCancelled) > before.size) return
+        // La más reciente sin anular; si no queda ninguna, la que el usuario ya descartó a mano.
+        val purchase = same.filterNot(::isCancelled).maxWithOrNull(compareBy({ it.status != Status.DISCARDED }, { it.occurredAt }))
+        if (purchase == null) {
+            // No consta la compra: se pregunta qué es, pero solo con el aviso del banco (Wallet lo repetiría).
+            if (ev.source != Source.WALLET) onIncoming(ev, emptyList())
+            return
+        }
+        db.movements().update(cancelled(purchase))
+        notifier.cancel(purchase.id)
+        // Si el último saldo conocido ya tenía restada la compra, se le devuelve.
+        val acc = db.accounts().all().firstOrNull { it.key == ev.account }
+        val at = acc?.balanceAt
+        if (at != null && purchase.occurredAt <= at && at <= ev.postedAt) db.accounts().addToBalance(acc.key, purchase.amountCents)
+    }
+
+    private fun isCancelled(m: MovementEntity) = m.status == Status.DISCARDED && m.note?.contains(CANCELLED_NOTE) == true
+
+    /** Sin el enlace a un fijo o aplazado: un cobro anulado no está pagado y se volverá a preguntar por él. */
+    private fun cancelled(m: MovementEntity) = m.copy(
+        status = Status.DISCARDED, note = listOfNotNull(m.note, CANCELLED_NOTE).joinToString(" · "), fixedId = null, installmentId = null, periodicId = null,
+    )
 
     private suspend fun recordUnexplained(account: String, accountName: String, diff: Long, at: Instant) {
         val out = diff < 0
@@ -134,6 +179,8 @@ class CapturePipeline(
             mergeDuplicate(dup, ev)
             return
         }
+        // Wallet puede contar la compra después de que el banco la anule: no es una compra nueva.
+        if (ev.account != null && db.movements().all().any { isCancelled(it) && it.account == ev.account && isSamePayment(it.asEvent(), ev) }) return
         if (ev.looksLikeTransfer) {
             // Esperamos la entrada en la otra cuenta; mientras, no es un gasto ni se avisa.
             db.movements().insertIgnore(ev.toEntity(Kind.TRANSFER, Status.CONFIRMED, categoryId = null))
@@ -214,7 +261,7 @@ private fun MovementEntity.asEvent() = ParsedEvent(
 
 private fun ParsedEvent.toEntity(kind: Kind, status: Status, categoryId: Long?) = MovementEntity(
     amountCents = amountCents, kind = kind, status = status, categoryId = categoryId,
-    merchant = merchant, note = null,
+    merchant = merchant, note = originalAmount,
     method = method, account = account, source = source, occurredAt = postedAt,
     notificationKey = notificationKey, transferPairId = null, direction = direction, approximate = approximate,
 )
