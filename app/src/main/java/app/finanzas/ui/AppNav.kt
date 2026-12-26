@@ -136,6 +136,7 @@ fun AppRoot(
     val openEdit: (MovementEntity, Kind?) -> Unit = { m, k -> editing = m.id to k }
 
     val debts by remember { container.openDebts() }.collectAsState(initial = emptyList())
+    val prepaid by remember { container.prepaidMatcher() }.collectAsState(initial = { null })
     val openDebts = { nav.navigate(Routes.DEBTS) { launchSingleTop = true } }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -164,7 +165,7 @@ fun AppRoot(
             composable(Routes.DEBTS) { DebtsScreen(debts, { openEdit(it, null) }, onUndoable, onBack = { nav.popBackStack() }, contentPadding = padding) }
             composable(Routes.DISCARDED) { DiscardedScreen(onBack = { nav.popBackStack() }, contentPadding = padding) }
             composable(Routes.REVIEW) {
-                ReviewScreen(home, categories, onBack = { nav.popBackStack() }, onEdit = openEdit, onAdd = { nav.navigate(Routes.entry(it)) }, onUndoable = onUndoable, debts = debts, contentPadding = padding)
+                ReviewScreen(home, categories, onBack = { nav.popBackStack() }, onEdit = openEdit, onAdd = { nav.navigate(Routes.entry(it)) }, onUndoable = onUndoable, debts = debts, prepaid = prepaid, contentPadding = padding)
             }
             composable(Routes.LIMITS) { LimitsScreen(home, categoryList, padding) }
             composable(Routes.STATS) { StatsScreen(categoryList, onExport, padding) }

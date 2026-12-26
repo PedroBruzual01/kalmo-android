@@ -7,8 +7,10 @@ import app.finanzas.budget.DueCharge
 import app.finanzas.budget.IncomeChoice
 import app.finanzas.budget.OpenDebt
 import app.finanzas.budget.matchDebt
+import app.finanzas.budget.linkedToCharge
 import app.finanzas.budget.matchesCharge
 import app.finanzas.budget.openDebts
+import app.finanzas.budget.shareOf
 import app.finanzas.capture.TRANSFER_WINDOW
 import app.finanzas.domain.Account
 import app.finanzas.domain.Direction
@@ -84,7 +86,14 @@ class MovementRepository(private val db: AppDatabase) {
                 (it.status == Status.PENDING && it.amountCents == c.amountCents || matchesCharge(c.name, c.amountCents, it.merchant, it.amountCents))
         }.minByOrNull { abs(ChronoUnit.DAYS.between(c.date, it.occurredAt.atZone(zone).toLocalDate())) }
         if (known != null) db.movements().update(c.link(known).copy(status = Status.CONFIRMED, merchant = c.name, categoryId = known.categoryId ?: category))
-        else db.movements().insertIgnore(chargeMovement(c, account, category, Status.CONFIRMED, now, zone))
+        val id = known?.id ?: db.movements().insertIgnore(chargeMovement(c, account, category, Status.CONFIRMED, now, zone))
+        if (id > 0) db.shareCharge(id)
+    }
+
+    /** Dinero que me mandan antes de que se cobre un pago compartido: espera al cobro, no es un ingreso. */
+    suspend fun prepay(movementId: Long, c: DueCharge) {
+        val m = db.movements().get(movementId) ?: return
+        db.movements().update(c.link(m).copy(kind = Kind.REFUND, status = Status.CONFIRMED, incomeType = null, categoryId = c.categoryId, refundOfId = null, debtId = null))
     }
 
     /** «Este mes no»: queda descartado, así no toca el saldo y no se vuelve a preguntar. */
@@ -153,11 +162,25 @@ class MovementRepository(private val db: AppDatabase) {
     /** Guarda una edición manual: queda confirmada y, si es un gasto con comercio, enseña su categoría. */
     suspend fun saveEdit(m: MovementEntity) {
         if (m.kind != Kind.TRANSFER) releasePair(m.id)
-        db.movements().update(m.copy(status = if (m.status == Status.DISCARDED) m.status else Status.CONFIRMED, debtId = debtPaidBy(m)))
+        val debtId = debtPaidBy(m)
+        val wasLinked = db.movements().get(m.id)?.refundOfId != null
+        val edited = when {
+            m.kind == Kind.EXPENSE -> m
+            m.kind == Kind.REFUND && debtId != null -> linkRefund(m, db.movements().get(m.refundOfId!!)!!)
+            m.kind == Kind.REFUND && m.refundOfId == null && !wasLinked -> m // un adelanto sigue esperando su cobro
+            else -> m.copy(fixedId = null, installmentId = null, periodicId = null)
+        }
+        db.movements().update(edited.copy(status = if (m.status == Status.DISCARDED) m.status else Status.CONFIRMED, debtId = debtId))
         val key = m.merchant?.let(::normalizeMerchant)
         if (m.kind == Kind.EXPENSE && !key.isNullOrEmpty() && m.categoryId != null) {
             db.merchantRules().upsert(MerchantRuleEntity(key, m.categoryId))
         }
+    }
+
+    /** Lo que pagan de un cobro compartido va unido a él, para no contarlo como dinero de más: solo se había apartado mi parte. */
+    private suspend fun linkRefund(refund: MovementEntity, expense: MovementEntity): MovementEntity {
+        val shared = db.sharedBy(expense) != null
+        return refund.copy(fixedId = expense.fixedId.takeIf { shared }, installmentId = expense.installmentId.takeIf { shared }, periodicId = expense.periodicId.takeIf { shared })
     }
 
     /** Al enlazar a mano una devolución con un gasto, qué deuda de ese gasto paga (si hay alguna). */
@@ -192,7 +215,7 @@ class MovementRepository(private val db: AppDatabase) {
     suspend fun settle(movementId: Long, d: OpenDebt) {
         val m = db.movements().get(movementId) ?: return
         db.movements().update(
-            m.copy(kind = Kind.REFUND, status = Status.CONFIRMED, incomeType = null, categoryId = d.expense.categoryId, refundOfId = d.expense.id, debtId = d.debt.id),
+            linkRefund(m, d.expense).copy(kind = Kind.REFUND, status = Status.CONFIRMED, incomeType = null, categoryId = d.expense.categoryId, refundOfId = d.expense.id, debtId = d.debt.id),
         )
     }
 
@@ -237,6 +260,28 @@ class MovementRepository(private val db: AppDatabase) {
         db.movements().update(m.copy(status = to))
         m.transferPairId?.let { db.movements().get(it) }?.let { db.movements().update(it.copy(status = to)) }
     }
+}
+
+/** Entre cuántos se paga este cobro y quién paga el resto; null si no es de un pago compartido. */
+private suspend fun AppDatabase.sharedBy(charge: MovementEntity): Pair<Int, String>? = when {
+    charge.fixedId != null -> fixedExpenses().all().firstOrNull { it.id == charge.fixedId }?.let { it.people to it.payer }
+    charge.installmentId != null -> installments().all().firstOrNull { it.id == charge.installmentId }?.let { it.people to it.payer }
+    charge.periodicId != null -> periodics().all().firstOrNull { it.id == charge.periodicId }?.let { it.people to it.payer }
+    else -> null
+}?.takeIf { it.first > 1 }?.let { (people, payer) -> people to (payer ?: "Los demás") }
+
+/** Tras apuntar un cobro compartido: lo que no es mío pasa a «Me deben», y lo que ya me mandaron por adelantado lo paga. */
+suspend fun AppDatabase.shareCharge(id: Long) {
+    val m = movements().get(id) ?: return
+    val (people, payer) = sharedBy(m) ?: return
+    val old = debts().ofExpense(id).firstOrNull { it.person == payer }
+    debts().upsert(DebtEntity(old?.id ?: 0, payer, m.amountCents - shareOf(m.amountCents, people), id))
+    val debt = debts().ofExpense(id).first { it.person == payer }
+    movements().all().filter {
+        it.kind == Kind.REFUND && it.status != Status.DISCARDED && it.linkedToCharge && it.refundOfId == null &&
+            it.fixedId == m.fixedId && it.installmentId == m.installmentId && it.periodicId == m.periodicId &&
+            abs(ChronoUnit.DAYS.between(it.occurredAt, m.occurredAt)) <= 2 * CHARGE_WINDOW_DAYS
+    }.forEach { movements().update(it.copy(refundOfId = id, debtId = debt.id, categoryId = m.categoryId)) }
 }
 
 /** Categoría sugerida para un comercio o concepto: lo que el usuario enseñó; si no, las pistas por palabras; si no, «Otros». */

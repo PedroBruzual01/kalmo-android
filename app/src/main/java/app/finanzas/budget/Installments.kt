@@ -26,14 +26,14 @@ fun installmentProgress(i: InstallmentEntity, today: LocalDate): InstallmentProg
         paid = paid,
         count = i.count,
         nextDue = if (paid < i.count) installmentDue(i, paid + 1) else null,
-        remainingCents = (i.count - paid) * i.installmentCents,
+        remainingCents = (i.count - paid) * i.mineCents,
         interestCents = (i.count * i.installmentCents - i.totalCents).coerceAtLeast(0),
     )
 }
 
 /** Cuotas que se cobran dentro del ciclo: se apartan de «te quedan» como un gasto fijo. */
 fun installmentsDueIn(installments: List<InstallmentEntity>, cycle: CycleRange): Long =
-    installments.sumOf { i -> (1..i.count).count { installmentDue(i, it) in cycle } * i.installmentCents }
+    installments.sumOf { i -> (1..i.count).count { installmentDue(i, it) in cycle } * i.mineCents }
 
 /** El comercio del cargo contiene la primera palabra del nombre y el importe es el de la cuota (±10 %). */
 fun matchesInstallment(i: InstallmentEntity, merchant: String?, amountCents: Long): Boolean = matchesCharge(i.name, i.installmentCents, merchant, amountCents)

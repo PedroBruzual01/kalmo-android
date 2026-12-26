@@ -1,5 +1,7 @@
 package app.finanzas.ui.components
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,7 +74,7 @@ fun FormDialog(
         containerColor = Calma.surface,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 fields.forEachIndexed { i, f ->
                     if (f.date) { DateField(f.label, values[i]) { values[i] = it }; return@forEachIndexed }
                     OutlinedTextField(

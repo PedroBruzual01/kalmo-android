@@ -24,7 +24,11 @@ data class DueCharge(
     val kind: ChargeKind, val id: Long, val name: String, val amountCents: Long, val date: LocalDate, val categoryId: Long?,
     /** Cuenta de la que se cobró la última vez; null si aún no se sabe. */
     val account: String? = null,
+    val people: Int = 1,
+    val payer: String? = null,
 ) {
+    val othersCents: Long get() = amountCents - shareOf(amountCents, people)
+
     /** Va en `notificationKey`: el mismo cobro no se puede apuntar dos veces. */
     val key: String get() = "$DUE_PREFIX${kind.name}|$id|$date"
 
@@ -43,6 +47,24 @@ data class DueCharge(
 
 const val DUE_PREFIX = "due|"
 
+/** Este movimiento es el de ese cobro: lleva su clave o cae cerca de su día. */
+fun MovementEntity.answers(c: DueCharge, zone: ZoneId): Boolean =
+    c.owns(this) && (notificationKey == c.key || abs(ChronoUnit.DAYS.between(c.date, occurredAt.atZone(zone).toLocalDate())) <= CHARGE_WINDOW_DAYS)
+
+/** Los cobros previstos entre dos días, ambos incluidos (de cada pago periódico, solo el último). */
+fun chargesBetween(
+    fixed: List<FixedExpenseEntity>, installments: List<InstallmentEntity>, periodics: List<PeriodicEntity>, from: LocalDate, to: LocalDate,
+): List<DueCharge> {
+    val months = generateSequence(YearMonth.from(from)) { it.plusMonths(1) }.takeWhile { it <= YearMonth.from(to) }.toList()
+    return fixed.flatMap { f ->
+        months.map { DueCharge(ChargeKind.FIXED, f.id, f.name, f.amountCents, it.atDay(minOf(f.dayOfMonth, it.lengthOfMonth())), f.categoryId, people = f.people, payer = f.payer) }
+    }.plus(installments.flatMap { i ->
+        (1..i.count).map { DueCharge(ChargeKind.INSTALLMENT, i.id, i.name, i.installmentCents, installmentDue(i, it), i.categoryId, people = i.people, payer = i.payer) }
+    }).plus(periodics.map { p ->
+        DueCharge(ChargeKind.PERIODIC, p.id, p.name, p.amountCents, lastPeriodicCharge(p, to), null, people = p.people, payer = p.payer)
+    }).filter { it.date in from..to }
+}
+
 /**
  * Cobros del último mes sin registrar, el más antiguo primero. `linked` son los movimientos ya unidos a un fijo, aplazado o pago
  * periódico, incluidos los descartados: uno descartado es la respuesta «este mes no se ha cobrado».
@@ -50,22 +72,9 @@ const val DUE_PREFIX = "due|"
 fun dueCharges(
     fixed: List<FixedExpenseEntity>, installments: List<InstallmentEntity>, periodics: List<PeriodicEntity>,
     linked: List<MovementEntity>, today: LocalDate, zone: ZoneId = ZoneId.systemDefault(),
-): List<DueCharge> {
-    fun recent(d: LocalDate) = !d.isAfter(today) && d.isAfter(today.minusDays(LOOKBACK_DAYS))
-    val month = YearMonth.from(today)
-    val all = fixed.flatMap { f ->
-        listOf(month.minusMonths(1), month).map { it.atDay(minOf(f.dayOfMonth, it.lengthOfMonth())) }.filter(::recent)
-            .map { DueCharge(ChargeKind.FIXED, f.id, f.name, f.amountCents, it, f.categoryId) }
-    } + installments.flatMap { i ->
-        (1..i.count).map { installmentDue(i, it) }.filter(::recent)
-            .map { DueCharge(ChargeKind.INSTALLMENT, i.id, i.name, i.installmentCents, it, i.categoryId) }
-    } + periodics.mapNotNull { p ->
-        lastPeriodicCharge(p, today).takeIf(::recent)?.let { DueCharge(ChargeKind.PERIODIC, p.id, p.name, p.amountCents, it, null) }
-    }
-    return all.mapNotNull { c ->
+): List<DueCharge> =
+    chargesBetween(fixed, installments, periodics, today.minusDays(LOOKBACK_DAYS - 1), today).mapNotNull { c ->
         val mine = linked.filter(c::owns)
-        val answered = mine.any { it.notificationKey == c.key || abs(ChronoUnit.DAYS.between(c.date, it.occurredAt.atZone(zone).toLocalDate())) <= CHARGE_WINDOW_DAYS }
-        if (answered) null
+        if (mine.any { it.answers(c, zone) }) null
         else c.copy(account = mine.filter { it.status != Status.DISCARDED && it.account != null }.maxByOrNull { it.occurredAt }?.account)
     }.sortedBy { it.date }
-}

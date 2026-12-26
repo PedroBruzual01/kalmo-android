@@ -4,6 +4,7 @@ import app.finanzas.budget.matchesFixed
 import app.finanzas.data.AppDatabase
 import app.finanzas.data.MovementEntity
 import app.finanzas.data.RawNotificationEntity
+import app.finanzas.data.shareCharge
 import app.finanzas.data.suggestCategory
 import app.finanzas.domain.Direction
 import app.finanzas.domain.Kind
@@ -170,6 +171,8 @@ class CapturePipeline(
                 (app.finanzas.budget.matchesCharge(it.merchant.orEmpty(), it.amountCents, ev.merchant, ev.amountCents) || ev.method != Method.CARD && it.amountCents == ev.amountCents)
         } ?: return false
         db.movements().update(m.copy(amountCents = ev.amountCents, source = ev.source, notificationKey = ev.notificationKey, occurredAt = ev.postedAt))
+        // Si el usuario quitó la deuda, no vuelve.
+        if (ev.amountCents != m.amountCents && db.debts().ofExpense(m.id).isNotEmpty()) db.shareCharge(m.id)
         return true
     }
 
@@ -200,24 +203,29 @@ class CapturePipeline(
         val fixed = db.fixedExpenses().all().firstOrNull { matchesFixed(it, ev.merchant, ev.amountCents) }
         if (fixed != null) {
             // Ya descontado como fijo: se registra para marcarlo pagado, sin molestar al usuario.
-            db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.CONFIRMED, fixed.categoryId).copy(fixedId = fixed.id))
+            insertCharge(ev.toEntity(Kind.EXPENSE, Status.CONFIRMED, fixed.categoryId).copy(fixedId = fixed.id))
             return
         }
         val plan = db.installments().all().firstOrNull { app.finanzas.budget.matchesInstallment(it, ev.merchant, ev.amountCents) }
         if (plan != null) {
             // Cuota de un aplazado: ya apartada en «te quedan», igual que un fijo.
-            db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.CONFIRMED, plan.categoryId).copy(installmentId = plan.id))
+            insertCharge(ev.toEntity(Kind.EXPENSE, Status.CONFIRMED, plan.categoryId).copy(installmentId = plan.id))
             return
         }
         val periodic = db.periodics().all().firstOrNull { app.finanzas.budget.matchesCharge(it.name, it.amountCents, ev.merchant, ev.amountCents) }
         if (periodic != null) {
             // Pago cada X meses: ya se fue apartando cada mes.
-            db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.CONFIRMED, null).copy(periodicId = periodic.id))
+            insertCharge(ev.toEntity(Kind.EXPENSE, Status.CONFIRMED, null).copy(periodicId = periodic.id))
             return
         }
         val categoryId = categoryFor(ev.merchant)
         val id = db.movements().insertIgnore(ev.toEntity(Kind.EXPENSE, Status.PENDING, categoryId))
         if (id > 0) notifier.paymentCaptured(db.movements().get(id)!!)
+    }
+
+    private suspend fun insertCharge(m: MovementEntity) {
+        val id = db.movements().insertIgnore(m)
+        if (id > 0) db.shareCharge(id)
     }
 
     private suspend fun onIncoming(ev: ParsedEvent, recent: List<MovementEntity>) {

@@ -66,10 +66,10 @@ interface MovementDao {
     suspend fun transferAwaitingNotice(account: String, direction: Direction, cents: Long, from: Instant, to: Instant): MovementEntity?
 
     /** Cobros de fijos, aplazados y pagos periódicos, también los descartados (= «este mes no»). */
-    @Query("SELECT * FROM movements WHERE fixedId IS NOT NULL OR installmentId IS NOT NULL OR periodicId IS NOT NULL")
+    @Query("SELECT * FROM movements WHERE kind = 'EXPENSE' AND (fixedId IS NOT NULL OR installmentId IS NOT NULL OR periodicId IS NOT NULL)")
     fun observeLinkedCharges(): Flow<List<MovementEntity>>
 
-    @Query("SELECT * FROM movements WHERE fixedId IS NOT NULL OR installmentId IS NOT NULL OR periodicId IS NOT NULL")
+    @Query("SELECT * FROM movements WHERE kind = 'EXPENSE' AND (fixedId IS NOT NULL OR installmentId IS NOT NULL OR periodicId IS NOT NULL)")
     suspend fun linkedCharges(): List<MovementEntity>
 
     @Query("SELECT * FROM movements") suspend fun all(): List<MovementEntity>

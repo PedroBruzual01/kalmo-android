@@ -64,4 +64,13 @@ class EditTest {
         assertEquals(null, ok(DebtDraft(amount = "10")))
         assertEquals(null, ok(DebtDraft(person = "Ana", amount = "20"), DebtDraft(person = "Luis", amount = "10,01")))
     }
+
+    @Test
+    fun splittingEvenlyKeepsNamesAndAddsUp() {
+        val three = splitEvenly(10000, 3, listOf(DebtDraft(4, "Ana", "1")))
+        assertEquals(listOf(DebtDraft(4, "Ana", "33,34"), DebtDraft(0, "", "33,33")), three)
+        assertEquals(1, splitEvenly(10000, 2, three).size)
+        // El mismo nombre dos veces es una sola deuda.
+        assertEquals(listOf(app.finanzas.data.DebtEntity(4, "Ana", 6667, 7)), debtsOf(10000, 7, three.map { it.copy(person = if (it.id == 0L) "ana " else "Ana") }))
+    }
 }

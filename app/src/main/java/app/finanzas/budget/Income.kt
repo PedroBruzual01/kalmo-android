@@ -41,7 +41,7 @@ fun aggregate(
         piggyMonthlyCents = piggyCents,
         savingsCents = savingsCents,
         expensesCents = sum { it.kind == Kind.EXPENSE && it.fixedId == null && it.installmentId == null && it.periodicId == null },
-        refundsCents = sum { it.kind == Kind.REFUND },
+        refundsCents = sum { it.kind == Kind.REFUND && !it.linkedToCharge },
         today = today,
         cycle = cycle,
     )

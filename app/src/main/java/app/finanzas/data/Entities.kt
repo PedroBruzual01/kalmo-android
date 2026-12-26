@@ -96,6 +96,9 @@ data class FixedExpenseEntity(
     val dayOfMonth: Int,
     val matchKeyword: String,
     val categoryId: Long?,
+    /** Entre cuántos se paga (1 = solo yo) y quién me devuelve el resto. El importe es siempre lo que cobra el banco. */
+    @ColumnInfo(defaultValue = "1") val people: Int = 1,
+    val payer: String? = null,
 )
 
 /** Hucha para gastos irregulares (p. ej. seguro semestral): aparta `monthlyCents` cada ciclo. */
@@ -156,6 +159,8 @@ data class InstallmentEntity(
     val count: Int,
     val firstDate: LocalDate,
     val categoryId: Long? = null,
+    @ColumnInfo(defaultValue = "1") val people: Int = 1,
+    val payer: String? = null,
 )
 
 /** Pago que llega cada `everyMonths` meses (cochera trimestral, seguro semestral). `chargeDate` es un día de cobro cualquiera. */
@@ -166,6 +171,8 @@ data class PeriodicEntity(
     val amountCents: Long,
     val everyMonths: Int,
     val chargeDate: LocalDate,
+    @ColumnInfo(defaultValue = "1") val people: Int = 1,
+    val payer: String? = null,
 )
 
 /** Alguien me debe parte de un gasto (o todo, si fue un préstamo). Lo pagado son las devoluciones con este `debtId`. */

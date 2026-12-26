@@ -179,7 +179,7 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
                 if (kind == Kind.EXPENSE && categoryId != null) {
                     SplitEditor(categories, categoryId, parts, rest = cents?.let { c -> split?.let { c - it.values.sum() } }) { parts = it }
                 }
-                if (kind == Kind.EXPENSE) drafts?.let { ds -> DebtsEditor(ds, valid = debts != null) { drafts = it } }
+                if (kind == Kind.EXPENSE) drafts?.let { ds -> DebtsEditor(cents ?: 0, ds, valid = debts != null) { drafts = it } }
             } else if (kind == Kind.INCOME) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -237,8 +237,9 @@ private fun SplitEditor(categories: List<CategoryEntity>, mainId: Long?, parts: 
 
 /** Quién me debe parte de este gasto. No cambia ningún total hasta que pagan. */
 @Composable
-private fun DebtsEditor(drafts: List<DebtDraft>, valid: Boolean, onChange: (List<DebtDraft>) -> Unit) {
+private fun DebtsEditor(totalCents: Long, drafts: List<DebtDraft>, valid: Boolean, onChange: (List<DebtDraft>) -> Unit) {
     fun edit(i: Int, d: DebtDraft) = onChange(drafts.mapIndexed { j, old -> if (i == j) d else old })
+    var splitting by remember { mutableStateOf(false) }
     if (drafts.isNotEmpty()) SectionLabel("Me deben")
     drafts.forEachIndexed { i, d ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,5 +252,17 @@ private fun DebtsEditor(drafts: List<DebtDraft>, valid: Boolean, onChange: (List
         }
     }
     if (!valid) Text("Pon el nombre y el importe de cada uno, sin pasar del total del gasto.", style = MaterialTheme.typography.bodySmall, color = Calma.warnText)
+    if (drafts.isNotEmpty() && valid) Text("Tu parte: ${formatEuros(totalCents - drafts.sumOf { parseEuroAmount(it.amount) ?: 0 })}", style = MaterialTheme.typography.titleSmall)
+    if (splitting) {
+        Text("¿Entre cuántos, contándote a ti? Si alguien paga por dos, pon su nombre en las dos filas.", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (2..8).forEach { n ->
+                FilterChip(
+                    drafts.size == n - 1 && drafts == splitEvenly(totalCents, n, drafts), { onChange(splitEvenly(totalCents, n, drafts)) }, label = { Text("$n") },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Calma.accentSoft, selectedLabelColor = Calma.accentDark),
+                )
+            }
+        }
+    } else if (totalCents > 0) TextButton(onClick = { splitting = true }) { Text("Dividir a partes iguales", color = Calma.accent) }
     TextButton(onClick = { onChange(drafts + DebtDraft()) }) { Text(if (drafts.isEmpty()) "Me deben una parte" else "Añadir a otra persona", color = Calma.accent) }
 }

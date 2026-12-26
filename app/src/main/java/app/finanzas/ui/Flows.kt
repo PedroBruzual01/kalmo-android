@@ -2,7 +2,9 @@ package app.finanzas.ui
 
 import app.finanzas.AppContainer
 import app.finanzas.FinanzasApp
+import app.finanzas.budget.DueCharge
 import app.finanzas.budget.OpenDebt
+import app.finanzas.budget.matchPrepaid
 import app.finanzas.budget.openDebts
 import app.finanzas.data.AccountEntity
 import app.finanzas.data.CategoryEntity
@@ -14,6 +16,7 @@ import app.finanzas.data.SalaryEntity
 import app.finanzas.ui.home.HomeInputs
 import app.finanzas.ui.home.HomeState
 import app.finanzas.ui.home.buildHomeState
+import app.finanzas.ui.home.localDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -63,3 +66,9 @@ typealias Undoable = (message: String, undo: suspend AppContainer.() -> Unit) ->
 
 /** Lo que me deben, al día con cada cambio. */
 fun AppContainer.openDebts(): Flow<List<OpenDebt>> = combine(db.debts().observeAll(), db.movements().observeAll(), ::openDebts)
+
+/** Dice de qué cobro compartido parece el adelanto un dinero recibido. */
+fun AppContainer.prepaidMatcher(): Flow<(MovementEntity) -> DueCharge?> =
+    combine(db.fixedExpenses().observeAll(), db.installments().observeAll(), db.periodics().observeAll(), db.movements().observeAll()) { f, i, p, all ->
+        { m -> matchPrepaid(f, i, p, all, m.localDate(), m.merchant, m.amountCents) }
+    }

@@ -2,6 +2,7 @@ package app.finanzas.budget
 
 import app.finanzas.data.FixedExpenseEntity
 import app.finanzas.data.MovementEntity
+import app.finanzas.domain.Kind
 import app.finanzas.domain.stripAccents
 import java.time.LocalDate
 import kotlin.math.abs
@@ -25,4 +26,4 @@ fun dueDate(f: FixedExpenseEntity, cycle: CycleRange): LocalDate {
 
 /** Pagado si se detectó el cargo; si el banco no avisa, se da por pagado al llegar su día. */
 fun fixedStatus(f: FixedExpenseEntity, cycle: CycleRange, cycleMovements: List<MovementEntity>, today: LocalDate): FixedStatus =
-    if (cycleMovements.any { it.fixedId == f.id } || !today.isBefore(dueDate(f, cycle))) FixedStatus.PAID else FixedStatus.PENDING
+    if (cycleMovements.any { it.fixedId == f.id && it.kind == Kind.EXPENSE } || !today.isBefore(dueDate(f, cycle))) FixedStatus.PAID else FixedStatus.PENDING

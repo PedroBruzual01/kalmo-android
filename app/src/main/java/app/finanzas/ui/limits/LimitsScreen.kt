@@ -64,6 +64,7 @@ import app.finanzas.ui.theme.Numbers
 import java.time.LocalDate
 import app.finanzas.data.InstallmentEntity
 import app.finanzas.data.PeriodicEntity
+import app.finanzas.budget.mineCents
 import app.finanzas.budget.periodicProgress
 import app.finanzas.budget.installmentProgress
 import app.finanzas.budget.parseDayMonthYear
@@ -121,7 +122,7 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
             }
         }
 
-        item { Header("Fijos del mes · ${formatEuros(fixed.sumOf { it.amountCents })}", "+ Añadir fijo") { editing = Editing.Fixed(null) } }
+        item { Header("Fijos del mes · ${formatEuros(fixed.sumOf { it.mineCents })}", "+ Añadir fijo") { editing = Editing.Fixed(null) } }
         item {
             CalmaCard {
                 if (fixed.isEmpty()) Empty("Añade lo que pagas cada mes: gimnasio, cochera, suscripciones…")
@@ -129,13 +130,16 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
                     if (i > 0) HorizontalDivider(color = Calma.line)
                     val status = fixedStatus(f, cycle, inCycle, today)
                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { editing = Editing.Fixed(f) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(f.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(f.name, style = MaterialTheme.typography.titleSmall)
+                            SharedNote(f.amountCents, f.people, f.payer)
+                        }
                         Text(
                             if (status == FixedStatus.PAID) "Pagado" else "Día ${dueDate(f, cycle).dayOfMonth}",
                             style = MaterialTheme.typography.bodySmall, color = if (status == FixedStatus.PAID) Calma.accent else Calma.muted,
                             modifier = Modifier.padding(end = 12.dp),
                         )
-                        Text(formatEuros(f.amountCents), style = Numbers.merge(MaterialTheme.typography.bodyMedium))
+                        Text(formatEuros(f.mineCents), style = Numbers.merge(MaterialTheme.typography.bodyMedium))
                     }
                 }
             }
@@ -150,11 +154,12 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
                     Column(Modifier.fillMaxWidth().clickable { editing = Editing.Every(per) }.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row {
                             Text(per.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                            Text(formatEuros(per.amountCents), style = Numbers.merge(MaterialTheme.typography.bodyMedium))
+                            Text(formatEuros(per.mineCents), style = Numbers.merge(MaterialTheme.typography.bodyMedium))
                         }
-                        ProgressBar(p.fraction(per.amountCents), height = 6.dp)
+                        SharedNote(per.amountCents, per.people, per.payer)
+                        ProgressBar(p.fraction(per.mineCents), height = 6.dp)
                         Text("Próximo cobro: ${shortDate(p.nextDue)} · cada ${per.everyMonths} meses", style = MaterialTheme.typography.bodySmall)
-                        Text("Apartado ${formatEuros(p.setAsideCents, false)} de ${formatEuros(per.amountCents, false)} · ${formatEuros(p.monthlyCents)} al mes", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+                        Text("Apartado ${formatEuros(p.setAsideCents, false)} de ${formatEuros(per.mineCents, false)} · ${formatEuros(p.monthlyCents)} al mes", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
                     }
                 }
             }
@@ -171,9 +176,10 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
                             Text(plan.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                             Text("${p.paid} de ${p.count}", style = Numbers.merge(MaterialTheme.typography.bodyMedium), color = if (p.finished) Calma.accent else Calma.ink)
                         }
+                        SharedNote(plan.installmentCents, plan.people, plan.payer)
                         ProgressBar(p.fraction, height = 6.dp)
                         Text(
-                            p.nextDue?.let { "Próximo cobro: ${shortDate(it)} · ${formatEuros(plan.installmentCents)}" } ?: "Terminado",
+                            p.nextDue?.let { "Próximo cobro: ${shortDate(it)} · ${formatEuros(plan.mineCents)}" } ?: "Terminado",
                             style = MaterialTheme.typography.bodySmall, color = if (p.finished) Calma.accent else Calma.ink,
                         )
                         Text(
@@ -225,12 +231,12 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
                 moneyField("Importe (€)", e.fixed?.amountCents),
                 dayField("Día del mes en que se cobra", e.fixed?.dayOfMonth),
                 Field("Palabra en el aviso del banco", e.fixed?.matchKeyword.orEmpty()) { true },
-            ),
+            ) + sharedFields(e.fixed?.people, e.fixed?.payer),
             onDismiss = { editing = null },
             onDelete = e.fixed?.let { f -> { c.change { db.fixedExpenses().delete(f) } } },
         ) { v ->
             val f = (e.fixed ?: FixedExpenseEntity(name = "", amountCents = 0, dayOfMonth = 1, matchKeyword = "", categoryId = null))
-                .copy(name = v[0].trim(), amountCents = parseEuroAmount(v[1]) ?: 0, dayOfMonth = v[2].toInt(), matchKeyword = v[3].trim().ifEmpty { v[0].trim() })
+                .copy(name = v[0].trim(), amountCents = parseEuroAmount(v[1]) ?: 0, dayOfMonth = v[2].toInt(), matchKeyword = v[3].trim().ifEmpty { v[0].trim() }, people = v[4].toInt(), payer = v[5].trim().ifEmpty { null })
             c.change { db.fixedExpenses().upsert(f) }
         }
         is Editing.Piggy -> FormDialog(
@@ -256,12 +262,12 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
                 moneyField("Importe de cada cobro (€)", e.every?.amountCents),
                 Field("Cada cuántos meses", e.every?.everyMonths?.toString().orEmpty(), KeyboardType.Number) { (it.toIntOrNull() ?: 0) in 2..24 },
                 dateField("Próximo cobro", e.every?.let { periodicProgress(it, today).nextDue } ?: today),
-            ),
+            ) + sharedFields(e.every?.people, e.every?.payer),
             onDismiss = { editing = null },
             onDelete = e.every?.let { p -> { c.change { db.periodics().delete(p) } } },
         ) { v ->
             val p = (e.every ?: PeriodicEntity(name = "", amountCents = 0, everyMonths = 3, chargeDate = today))
-                .copy(name = v[0].trim(), amountCents = parseEuroAmount(v[1]) ?: 0, everyMonths = v[2].toInt(), chargeDate = parseDayMonthYear(v[3])!!)
+                .copy(name = v[0].trim(), amountCents = parseEuroAmount(v[1]) ?: 0, everyMonths = v[2].toInt(), chargeDate = parseDayMonthYear(v[3])!!, people = v[4].toInt(), payer = v[5].trim().ifEmpty { null })
             c.change { db.periodics().upsert(p) }
         }
         is Editing.Plan -> FormDialog(
@@ -269,15 +275,15 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
             listOf(
                 Field("Nombre (como sale en el banco)", e.plan?.name.orEmpty()),
                 moneyField("Importe de la compra (€)", e.plan?.totalCents),
-                moneyField("Cuota mensual (€)", e.plan?.installmentCents),
+                moneyField("Cuota que cobra el banco (€)", e.plan?.installmentCents),
                 Field("Número de cuotas", e.plan?.count?.toString().orEmpty(), KeyboardType.Number) { (it.toIntOrNull() ?: 0) in 1..120 },
                 dateField("Primera cuota", e.plan?.firstDate ?: today),
-            ),
+            ) + sharedFields(e.plan?.people, e.plan?.payer),
             onDismiss = { editing = null },
             onDelete = e.plan?.let { p -> { c.change { db.installments().delete(p) } } },
         ) { v ->
             val p = (e.plan ?: InstallmentEntity(name = "", totalCents = 0, installmentCents = 0, count = 1, firstDate = today))
-                .copy(name = v[0].trim(), totalCents = parseEuroAmount(v[1]) ?: 0, installmentCents = parseEuroAmount(v[2]) ?: 0, count = v[3].toInt(), firstDate = parseDayMonthYear(v[4])!!)
+                .copy(name = v[0].trim(), totalCents = parseEuroAmount(v[1]) ?: 0, installmentCents = parseEuroAmount(v[2]) ?: 0, count = v[3].toInt(), firstDate = parseDayMonthYear(v[4])!!, people = v[5].toInt(), payer = v[6].trim().ifEmpty { null })
             c.change { db.installments().upsert(p) }
         }
         Editing.Savings -> FormDialog("Ahorro mensual", listOf(moneyField("Apartar al cobrar (€)", savings)), onDismiss = { editing = null }) { v ->
@@ -285,6 +291,17 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
         }
         null -> Unit
     }
+}
+
+/** Al final de cada pago que se repite. El importe del formulario es el que cobra el banco; Kalmo aparta solo mi parte. */
+private fun sharedFields(people: Int?, payer: String?) = listOf(
+    Field("Entre cuántas personas (1 = solo tú)", (people ?: 1).toString(), KeyboardType.Number) { it.toIntOrNull() in 1..20 },
+    Field("Si se comparte, quién te paga el resto", payer.orEmpty()) { true },
+)
+
+@Composable
+private fun SharedNote(cents: Long, people: Int, payer: String?) {
+    if (people > 1) Text("Tu parte · cobran ${formatEuros(cents)} entre $people" + payer?.let { ", te paga $it" }.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Calma.muted)
 }
 
 @Composable

@@ -7,6 +7,7 @@ import app.finanzas.budget.dueCharges
 import app.finanzas.budget.aggregate
 import app.finanzas.budget.currentCycle
 import app.finanzas.budget.limitProgress
+import app.finanzas.budget.mineCents
 import app.finanzas.budget.spentByCategory
 import app.finanzas.budget.summarize
 import app.finanzas.budget.AccountBalance
@@ -65,7 +66,7 @@ fun buildHomeState(i: HomeInputs): HomeState {
     val cycle = currentCycle(i.today, i.salaries.map { it.date })
     val inCycle = i.movements.filter { it.localDate(i.zone) in cycle }
     val commitments = listOf(
-        "Fijos" to i.fixed.sumOf { it.amountCents },
+        "Fijos" to i.fixed.sumOf { it.mineCents },
         "Aplazados" to app.finanzas.budget.installmentsDueIn(i.installments, cycle),
         "Cada X meses" to i.periodics.sumOf { app.finanzas.budget.periodicProgress(it, i.today).monthlyCents },
         "Huchas" to i.piggies.sumOf { it.monthlyCents },

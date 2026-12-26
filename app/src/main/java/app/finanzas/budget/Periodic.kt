@@ -28,7 +28,7 @@ fun lastPeriodicCharge(p: PeriodicEntity, today: LocalDate): LocalDate = charge(
 fun periodicProgress(p: PeriodicEntity, today: LocalDate): PeriodicProgress {
     val k = lastCharge(p, today)
     val last = charge(p, k)
-    val monthly = (p.amountCents + p.everyMonths - 1) / p.everyMonths
+    val monthly = (p.mineCents + p.everyMonths - 1) / p.everyMonths
     val months = ChronoUnit.MONTHS.between(last, today) + 1
-    return PeriodicProgress(charge(p, k + 1), monthly, (months * monthly).coerceAtMost(p.amountCents))
+    return PeriodicProgress(charge(p, k + 1), monthly, (months * monthly).coerceAtMost(p.mineCents))
 }
