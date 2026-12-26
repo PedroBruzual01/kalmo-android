@@ -46,6 +46,11 @@ data class MovementEntity(
     val installmentId: Long? = null,
     /** Cargo reconocido de un pago cada X meses: ya se fue apartando mes a mes. */
     val periodicId: Long? = null,
+    /**
+     * Compra repartida en varias categorías: cuánto va a cada una de las OTRAS categorías (id → céntimos). Lo que queda es de `categoryId`,
+     * así cuadra aunque el banco corrija el importe. Vacío = todo en `categoryId`.
+     */
+    @ColumnInfo(defaultValue = "") val split: Map<Long, Long> = emptyMap(),
 )
 
 /**

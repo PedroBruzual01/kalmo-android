@@ -17,6 +17,9 @@ class Converters {
     @TypeConverter fun longToInstant(l: Long?): Instant? = l?.let(Instant::ofEpochMilli)
     @TypeConverter fun dateToLong(d: LocalDate?): Long? = d?.toEpochDay()
     @TypeConverter fun longToDate(l: Long?): LocalDate? = l?.let(LocalDate::ofEpochDay)
+    // "2:1200,5:350"
+    @TypeConverter fun splitToString(s: Map<Long, Long>): String = s.entries.joinToString(",") { "${it.key}:${it.value}" }
+    @TypeConverter fun stringToSplit(s: String): Map<Long, Long> = s.split(",").filter { it.isNotEmpty() }.associate { p -> p.substringBefore(":").toLong() to p.substringAfter(":").toLong() }
 }
 
 @Database(
@@ -25,9 +28,9 @@ class Converters {
         FixedExpenseEntity::class, PiggyBankEntity::class, CategoryLimitEntity::class,
         SalaryEntity::class, RawNotificationEntity::class, LimitAlertEntity::class, AccountEntity::class, InstallmentEntity::class, PeriodicEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {

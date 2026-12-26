@@ -43,6 +43,7 @@ import app.finanzas.ui.components.ProgressBar
 import app.finanzas.ui.components.AnimatedEuros
 import app.finanzas.ui.components.appear
 import app.finanzas.budget.DueCharge
+import app.finanzas.ui.movements.categoryLabel
 import app.finanzas.schedule.reviewTitle
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -102,7 +103,7 @@ fun HomeScreen(
                 }
                 state.today.forEachIndexed { i, m ->
                     val cat = m.categoryId?.let { categories[it] }
-                    MovementRow(m, cat?.name, cat?.iconKey, showDivider = i > 0) { onOpenMovement(m) }
+                    MovementRow(m, categoryLabel(m, categories.mapValues { it.value.name }), cat?.iconKey, showDivider = i > 0) { onOpenMovement(m) }
                 }
             }
         }

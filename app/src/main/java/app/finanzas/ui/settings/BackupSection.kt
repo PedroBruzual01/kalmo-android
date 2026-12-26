@@ -37,6 +37,7 @@ import app.finanzas.domain.Method
 import app.finanzas.export.DayGroup
 import app.finanzas.export.MovementRow
 import app.finanzas.budget.totalBalanceAt
+import app.finanzas.budget.byCategory
 import app.finanzas.data.MovementEntity
 import app.finanzas.domain.Status
 import app.finanzas.ui.movements.daySpent
@@ -76,7 +77,7 @@ suspend fun AppContainer.exportDays(zone: ZoneId = ZoneId.systemDefault()): List
         .map { (day, ms) ->
             // Último instante del día: el saldo incluye todo lo de ese día.
             val endOfDay = day.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1)
-            DayGroup(day, ms.map(::row), daySpent(ms, all), totalBalanceAt(accounts, all, endOfDay))
+            DayGroup(day, ms.flatMap { it.byCategory() }.map(::row), daySpent(ms, all), totalBalanceAt(accounts, all, endOfDay))
         }
 }
 

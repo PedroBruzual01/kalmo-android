@@ -4,6 +4,7 @@ import app.finanzas.data.MovementEntity
 import app.finanzas.domain.Direction
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
+import app.finanzas.domain.parseEuroAmount
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -18,6 +19,7 @@ fun editedMovement(
     categoryId: Long?,
     useThisMonth: Boolean,
     refundOfId: Long? = m.refundOfId,
+    split: Map<Long, Long> = m.split,
 ): MovementEntity = m.copy(
     amountCents = cents,
     merchant = name.ifBlank { null },
@@ -32,6 +34,7 @@ fun editedMovement(
     },
     transferPairId = if (kind == Kind.TRANSFER) m.transferPairId else null,
     refundOfId = if (kind == Kind.REFUND) refundOfId else null,
+    split = if (kind == Kind.EXPENSE) split else emptyMap(),
     direction = when (kind) {
         Kind.TRANSFER -> m.direction
         Kind.EXPENSE -> Direction.OUT
@@ -57,3 +60,13 @@ fun movedTo(at: Instant, date: LocalDate, now: Instant = Instant.now(), zone: Zo
     val old = at.atZone(zone)
     return if (old.toLocalDate() == date) at else minOf(now, date.atTime(old.toLocalTime()).atZone(zone).toInstant())
 }
+
+/** Las partes escritas en la hoja (categoría → importe), o null si falta alguna o no dejan nada para la categoría principal. */
+fun splitOf(totalCents: Long, parts: List<Pair<Long, String>>): Map<Long, Long>? {
+    val split = parts.associate { (id, text) -> id to (parseEuroAmount(text) ?: 0L) }
+    return split.takeIf { s -> s.values.all { it > 0 } && (s.isEmpty() || s.values.sum() < totalCents) }
+}
+
+/** "Supermercado", o "Supermercado + Ropa" si la compra está repartida. */
+fun categoryLabel(m: MovementEntity, names: Map<Long, String>): String? =
+    (listOfNotNull(m.categoryId) + m.split.keys).mapNotNull { names[it] }.joinToString(" + ").ifEmpty { null }

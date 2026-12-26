@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import java.time.LocalDate
 import app.finanzas.budget.CycleRange
+import app.finanzas.budget.byCategory
 import app.finanzas.budget.nextCycle
 import app.finanzas.budget.previousCycle
 import androidx.compose.foundation.layout.Column
@@ -70,6 +71,7 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
     val searching = query.isNotBlank()
     // `all` sigue entero para «tu parte»/«de Lidl» aunque la devolución caiga en otro periodo.
     val movements = (if (searching || period == null) all else all.filter { it.localDate() in period }).withoutTransferArrivals()
+    val names = categories.mapValues { it.value.name }
     val byDay = movements.groupBy { it.localDate() }
 
     LazyColumn(
@@ -128,7 +130,7 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
             Text(if (searching) "Nada coincide con «$query»." else "No hay movimientos en este periodo.", color = Calma.muted, style = MaterialTheme.typography.bodyMedium)
         }
         if (byCategory) {
-            groupByCategory(movements, categories.mapValues { it.value.name }).forEach { g ->
+            groupByCategory(movements, names).forEach { g ->
                 item(key = "cat-${g.title}") {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
                         SectionLabel(g.title, Modifier.weight(1f))
@@ -137,7 +139,9 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
                     CalmaCard {
                         g.movements.forEachIndexed { i, m ->
                             val cat = m.categoryId?.let { categories[it] }
-                            val detail = listOfNotNull(shortDate(m.localDate()), refundDetail(m, all)).joinToString(" · ")
+                            // De una compra repartida, aquí sale solo la parte de esta categoría.
+                            val whole = all.firstOrNull { it.id == m.id }?.takeIf { it.amountCents != m.amountCents }
+                            val detail = listOfNotNull(shortDate(m.localDate()), if (whole != null) "parte de ${formatEuros(whole.amountCents)}" else refundDetail(m, all)).joinToString(" · ")
                             MovementRow(m, cat?.name, cat?.iconKey, showDivider = i > 0, detail = detail) { onOpen(m) }
                         }
                     }
@@ -153,7 +157,7 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
                 CalmaCard {
                     ms.forEachIndexed { i, m ->
                         val cat = m.categoryId?.let { categories[it] }
-                        MovementRow(m, cat?.name, cat?.iconKey, showDivider = i > 0, detail = refundDetail(m, all)) { onOpen(m) }
+                        MovementRow(m, categoryLabel(m, names), cat?.iconKey, showDivider = i > 0, detail = refundDetail(m, all)) { onOpen(m) }
                     }
                 }
             }
@@ -177,6 +181,7 @@ data class CategoryGroup(val title: String, val totalCents: Long, val movements:
 fun groupByCategory(ms: List<MovementEntity>, names: Map<Long, String>): List<CategoryGroup> {
     val live = ms.filter { it.status != Status.DISCARDED }
     val spending = live.filter { it.kind == Kind.EXPENSE || it.kind == Kind.REFUND }
+        .flatMap { it.byCategory() }
         .groupBy { it.categoryId }
         .map { (id, group) ->
             CategoryGroup(

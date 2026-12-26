@@ -1,6 +1,7 @@
 package app.finanzas.ui.movements
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -51,6 +52,10 @@ import app.finanzas.ui.components.CalendarDialog
 import app.finanzas.ui.components.dayTitle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import java.time.LocalDate
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.PrimaryButton
@@ -95,6 +100,9 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
         if (m.direction == Direction.OUT) { from = m.account; to = other } else { from = other; to = m.account }
     }
     val cents = parseEuroAmount(amount)
+    // Reparto entre varias categorías: las otras y su importe tal como se escribe; lo que queda es de la principal.
+    var parts by remember(m.id) { mutableStateOf(m.split.map { (id, c) -> id to formatEuros(c).removeSuffix(" €") }) }
+    val split = splitOf(cents ?: 0, parts.takeIf { categoryId != null }.orEmpty())
     // Lo que avisó el banco no pudo pasar después del aviso; moverlo más tarde lo restaría dos veces del saldo.
     val latest = if (m.source == Source.MANUAL) LocalDate.now() else m.localDate()
     if (pickingDate) CalendarDialog(date, latest = latest, onDismiss = { pickingDate = false }) { date = it; pickingDate = false }
@@ -157,12 +165,15 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     categories.forEach { c ->
                         FilterChip(
-                            selected = categoryId == c.id, onClick = { categoryId = c.id },
+                            selected = categoryId == c.id, onClick = { categoryId = c.id; parts = parts.filter { it.first != c.id } },
                             label = { Text(c.name) },
                             leadingIcon = { Icon(iconFor(c.iconKey), contentDescription = null, Modifier.padding(0.dp)) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Calma.accentSoft, selectedLabelColor = Calma.accentDark, selectedLeadingIconColor = Calma.accent),
                         )
                     }
+                }
+                if (kind == Kind.EXPENSE && categoryId != null) {
+                    SplitEditor(categories, categoryId, parts, rest = cents?.let { c -> split?.let { c - it.values.sum() } }) { parts = it }
                 }
             } else if (kind == Kind.INCOME) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -174,14 +185,43 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
                 }
             }
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Nota (opcional)") }, shape = RoundedCornerShape(16.dp))
-            PrimaryButton("Guardar", enabled = cents != null && cents > 0 && (kind != Kind.TRANSFER || (from != null && to != null && from != to)), modifier = Modifier.fillMaxWidth(), onClick = {
-                val updated = editedMovement(m, kind, cents ?: m.amountCents, name, note, categoryId, useThisMonth, refundOfId).copy(account = account, occurredAt = movedTo(m.occurredAt, date))
+            PrimaryButton("Guardar", enabled = cents != null && cents > 0 && (kind != Kind.EXPENSE || split != null) && (kind != Kind.TRANSFER || (from != null && to != null && from != to)), modifier = Modifier.fillMaxWidth(), onClick = {
+                val updated = editedMovement(m, kind, cents ?: m.amountCents, name, note, categoryId, useThisMonth, refundOfId, split.orEmpty()).copy(account = account, occurredAt = movedTo(m.occurredAt, date))
                 val (f, t) = from to to
                 container.change { if (kind == Kind.TRANSFER) movements.saveTransfer(updated, f!!, t!!) else movements.saveEdit(updated) }
                 onDismiss()
             })
             TextButton(onClick = { container.change { movements.discard(m.id) }; onDismiss(); onUndoable("Movimiento eliminado") { movements.restore(m.id, m.status) } }, modifier = Modifier.fillMaxWidth()) {
                 Text("Eliminar", color = Calma.warnText)
+            }
+        }
+    }
+}
+
+/** Reparte la compra: un importe por cada otra categoría; `rest` es lo que queda para la principal (null = no cuadra). */
+@Composable
+private fun SplitEditor(categories: List<CategoryEntity>, mainId: Long?, parts: List<Pair<Long, String>>, rest: Long?, onChange: (List<Pair<Long, String>>) -> Unit) {
+    val names = categories.associate { it.id to it.name }
+    var choosing by remember { mutableStateOf(false) }
+    parts.forEach { (id, text) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                text, { new -> onChange(parts.map { if (it.first == id) id to new else it }) }, Modifier.weight(1f),
+                label = { Text("${names[id] ?: "Categoría"} (€)") }, singleLine = true, shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+            IconButton(onClick = { onChange(parts.filter { it.first != id }) }) { Icon(Icons.Outlined.Close, contentDescription = "Quitar ${names[id]}") }
+        }
+    }
+    if (parts.isNotEmpty()) Text(
+        if (rest != null) "Quedan ${formatEuros(rest)} para ${names[mainId] ?: "la categoría principal"}." else "Escribe cuánto va a cada una. Tiene que quedar algo para ${names[mainId] ?: "la principal"}.",
+        style = MaterialTheme.typography.bodySmall, color = if (rest != null) Calma.muted else Calma.warnText,
+    )
+    Box {
+        TextButton(onClick = { choosing = true }) { Text(if (parts.isEmpty()) "Dividir en varias categorías" else "Añadir otra categoría", color = Calma.accent) }
+        DropdownMenu(choosing, { choosing = false }) {
+            categories.filter { c -> c.id != mainId && parts.none { it.first == c.id } }.forEach { c ->
+                DropdownMenuItem({ Text(c.name) }, { onChange(parts + (c.id to "")); choosing = false }, leadingIcon = { Icon(iconFor(c.iconKey), contentDescription = null) })
             }
         }
     }

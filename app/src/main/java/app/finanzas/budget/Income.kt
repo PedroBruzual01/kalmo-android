@@ -47,9 +47,20 @@ fun aggregate(
     )
 }
 
+/**
+ * Una compra repartida, vista como una por categoría (el mismo movimiento con la parte de cada una); las demás, tal cual.
+ * Si las partes ya no caben en el importe, cuenta entera en su categoría principal.
+ */
+fun MovementEntity.byCategory(): List<MovementEntity> {
+    val rest = amountCents - split.values.sum()
+    if (split.isEmpty() || rest <= 0) return listOf(this)
+    return listOf(copy(amountCents = rest, split = emptyMap())) + split.map { (id, cents) -> copy(categoryId = id, amountCents = cents, split = emptyMap()) }
+}
+
 /** Gasto neto por categoría (gastos − devoluciones), nunca negativo. */
 fun spentByCategory(movements: List<MovementEntity>): Map<Long?, Long> =
     movements.filter { it.status != Status.DISCARDED && it.fixedId == null && it.installmentId == null && it.periodicId == null && (it.kind == Kind.EXPENSE || it.kind == Kind.REFUND) }
+        .flatMap { it.byCategory() }
         .groupBy { it.categoryId }
         .mapValues { (_, ms) ->
             ms.sumOf { if (it.kind == Kind.EXPENSE) it.amountCents else -it.amountCents }.coerceAtLeast(0)

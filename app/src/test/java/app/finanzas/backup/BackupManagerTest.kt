@@ -29,7 +29,7 @@ class BackupManagerTest {
     @Test
     fun exportThenImportRestoresEverything() = runTest {
         Seed.populate(db)
-        db.movements().insertIgnore(movement(amountCents = 250, key = "k1", categoryId = 2))
+        db.movements().insertIgnore(movement(amountCents = 250, key = "k1", categoryId = 2).copy(split = mapOf(3L to 100L)))
         db.movements().insertIgnore(movement(amountCents = 195000, kind = Kind.INCOME).copy(incomeType = IncomeType.SALARY, note = "nómina \"con comillas\""))
         db.merchantRules().upsert(MerchantRuleEntity("starbucks", 2))
         db.fixedExpenses().upsert(FixedExpenseEntity(name = "Gimnasio", amountCents = 3990, dayOfMonth = 5, matchKeyword = "gimnasio", categoryId = null))
