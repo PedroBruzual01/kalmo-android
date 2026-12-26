@@ -39,6 +39,8 @@ import app.finanzas.ui.components.ScreenTitle
 import app.finanzas.ui.components.SecondaryButton
 import app.finanzas.ui.components.SectionLabel
 import app.finanzas.budget.DueCharge
+import app.finanzas.budget.OpenDebt
+import app.finanzas.budget.matchDebt
 import app.finanzas.ui.components.shortDate
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -61,6 +63,7 @@ fun ReviewScreen(
     onEdit: (MovementEntity, Kind?) -> Unit,
     onAdd: (Method) -> Unit,
     onUndoable: Undoable,
+    debts: List<OpenDebt>,
     contentPadding: PaddingValues,
 ) {
     val container = LocalContainer.current
@@ -84,7 +87,7 @@ fun ReviewScreen(
         if (charges.isNotEmpty()) item { SectionLabel("Cobros por confirmar (${charges.size})") }
         items(charges, key = { it.key }) { c -> ChargeItem(c, onUndoable, Modifier.animateItem()) }
         if (pending.isNotEmpty()) item { SectionLabel("Por revisar (${pending.size})") }
-        items(pending, key = { it.id }) { m -> PendingItem(m, categories, onEdit, onUndoable, Modifier.animateItem()) }
+        items(pending, key = { it.id }) { m -> PendingItem(m, categories, debts, onEdit, onUndoable, Modifier.animateItem()) }
         item {
             SectionLabel("¿Algo que no haya visto?")
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -135,7 +138,7 @@ private fun ChargeItem(c: DueCharge, onUndoable: Undoable, modifier: Modifier = 
 }
 
 @Composable
-private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>, onEdit: (MovementEntity, Kind?) -> Unit, onUndoable: Undoable, modifier: Modifier = Modifier) {
+private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>, debts: List<OpenDebt>, onEdit: (MovementEntity, Kind?) -> Unit, onUndoable: Undoable, modifier: Modifier = Modifier) {
     val container = LocalContainer.current
     fun undo() = onUndoable("Movimiento descartado") { movements.restore(m.id, m.status) }
     val accounts by container.db.accounts().observeAll().collectAsState(initial = emptyList())
@@ -148,7 +151,15 @@ private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>
             }
             Text(formatEuros(m.amountCents), style = Numbers.merge(MaterialTheme.typography.titleMedium))
         }
-        if (m.kind == Kind.INCOME) {
+        val debt = if (m.kind == Kind.INCOME) matchDebt(debts, m.merchant, m.amountCents) else null
+        if (debt != null) {
+            Text("${debt.debt.person} te debe ${formatEuros(debt.leftCents)} de «${debt.expense.merchant ?: "un gasto"}».", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+            ReviewActions(
+                "Es lo que me debía", { container.change { movements.settle(m.id, debt) } },
+                "Es otra cosa", { onEdit(m, null) },
+                "Ignorar", { container.change { movements.classifyIncome(m.id, IncomeChoice.IGNORE, null) }; undo() },
+            )
+        } else if (m.kind == Kind.INCOME) {
             ReviewActions(
                 "Extra al ahorro", { container.change { movements.classifyIncome(m.id, IncomeChoice.EXTRA_TO_SAVINGS, null) } },
                 "Devolución", { onEdit(m, Kind.REFUND) },

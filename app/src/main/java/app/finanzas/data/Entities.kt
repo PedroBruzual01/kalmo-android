@@ -51,6 +51,8 @@ data class MovementEntity(
      * así cuadra aunque el banco corrija el importe. Vacío = todo en `categoryId`.
      */
     @ColumnInfo(defaultValue = "") val split: Map<Long, Long> = emptyMap(),
+    /** Solo para REFUND: la deuda que paga (ver DebtEntity). */
+    val debtId: Long? = null,
 )
 
 /**
@@ -164,4 +166,13 @@ data class PeriodicEntity(
     val amountCents: Long,
     val everyMonths: Int,
     val chargeDate: LocalDate,
+)
+
+/** Alguien me debe parte de un gasto (o todo, si fue un préstamo). Lo pagado son las devoluciones con este `debtId`. */
+@Entity(tableName = "debts")
+data class DebtEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val person: String,
+    val amountCents: Long,
+    val expenseId: Long,
 )

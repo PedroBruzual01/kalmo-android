@@ -60,6 +60,9 @@ fun FormDialog(
     fields: List<Field>,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
+    /** Algo más que elegir bajo los campos (p. ej. la cuenta) y si ya está elegido. */
+    extra: @Composable () -> Unit = {},
+    extraValid: Boolean = true,
     onSave: (List<String>) -> Unit,
 ) {
     val values = remember { mutableStateListOf(*fields.map { it.initial }.toTypedArray()) }
@@ -78,9 +81,10 @@ fun FormDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = f.keyboard), shape = RoundedCornerShape(14.dp),
                     )
                 }
+                extra()
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(values.toList()); onDismiss() }, enabled = valid) { Text("Guardar") } },
+        confirmButton = { TextButton(onClick = { onSave(values.toList()); onDismiss() }, enabled = valid && extraValid) { Text("Guardar") } },
         dismissButton = {
             if (onDelete != null) TextButton(onClick = { onDelete(); onDismiss() }) { Text("Eliminar", color = Calma.warnText) }
             else TextButton(onClick = onDismiss) { Text("Cancelar") }

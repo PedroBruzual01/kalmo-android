@@ -43,6 +43,7 @@ import app.finanzas.ui.components.ProgressBar
 import app.finanzas.ui.components.AnimatedEuros
 import app.finanzas.ui.components.appear
 import app.finanzas.budget.DueCharge
+import app.finanzas.budget.OpenDebt
 import app.finanzas.ui.movements.categoryLabel
 import app.finanzas.schedule.reviewTitle
 import androidx.compose.animation.animateColorAsState
@@ -59,6 +60,8 @@ fun HomeScreen(
     onReview: () -> Unit,
     onOpenMovement: (MovementEntity) -> Unit,
     onSettings: () -> Unit,
+    debts: List<OpenDebt>,
+    onDebts: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     LazyColumn(
@@ -80,6 +83,18 @@ fun HomeScreen(
         item { BalanceCard(state, onSettings, Modifier.appear(0)) }
         item { Hero(state, Modifier.appear(1)) }
         if (state.pending.isNotEmpty() || state.charges.isNotEmpty()) item { PendingCard(state.pending, state.charges, onReview, Modifier.appear(2).animateItem()) }
+        if (debts.isNotEmpty()) item {
+            CalmaCard(Modifier.appear(2).animateItem().clip(RoundedCornerShape(20.dp)).clickable(onClick = onDebts)) {
+                Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CategoryIcon("Payments")
+                    Column(Modifier.weight(1f)) {
+                        Text("Te deben", style = MaterialTheme.typography.titleSmall)
+                        Text(debts.map { it.debt.person }.distinct().joinToString(", "), style = MaterialTheme.typography.bodySmall, color = Calma.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(formatEuros(debts.sumOf { it.leftCents }), style = Numbers.merge(MaterialTheme.typography.titleMedium))
+                }
+            }
+        }
         state.warnings.forEach { w ->
             item {
                 Text(

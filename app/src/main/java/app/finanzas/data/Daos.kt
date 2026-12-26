@@ -130,6 +130,17 @@ interface PeriodicDao {
 }
 
 @Dao
+interface DebtDao {
+    @Query("SELECT * FROM debts") fun observeAll(): Flow<List<DebtEntity>>
+    @Query("SELECT * FROM debts") suspend fun all(): List<DebtEntity>
+    @Query("SELECT * FROM debts WHERE expenseId = :expenseId ORDER BY id") suspend fun ofExpense(expenseId: Long): List<DebtEntity>
+    @Upsert suspend fun upsert(d: DebtEntity): Long
+    @Delete suspend fun delete(d: DebtEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(ds: List<DebtEntity>)
+    @Query("DELETE FROM debts") suspend fun clear()
+}
+
+@Dao
 interface PiggyBankDao {
     @Query("SELECT * FROM piggy_banks") fun observeAll(): Flow<List<PiggyBankEntity>>
     @Query("SELECT * FROM piggy_banks") suspend fun all(): List<PiggyBankEntity>

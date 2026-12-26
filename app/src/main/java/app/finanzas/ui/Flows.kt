@@ -2,6 +2,8 @@ package app.finanzas.ui
 
 import app.finanzas.AppContainer
 import app.finanzas.FinanzasApp
+import app.finanzas.budget.OpenDebt
+import app.finanzas.budget.openDebts
 import app.finanzas.data.AccountEntity
 import app.finanzas.data.CategoryEntity
 import app.finanzas.data.CategoryLimitEntity
@@ -58,3 +60,6 @@ fun AppContainer.change(block: suspend AppContainer.() -> Unit) {
 
 /** Enseña un aviso con «Deshacer» tras descartar algo; el bloque lo devuelve a como estaba. */
 typealias Undoable = (message: String, undo: suspend AppContainer.() -> Unit) -> Unit
+
+/** Lo que me deben, al día con cada cambio. */
+fun AppContainer.openDebts(): Flow<List<OpenDebt>> = combine(db.debts().observeAll(), db.movements().observeAll(), ::openDebts)

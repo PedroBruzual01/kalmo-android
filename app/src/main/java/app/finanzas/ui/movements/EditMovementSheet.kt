@@ -102,6 +102,10 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
     val cents = parseEuroAmount(amount)
     // Reparto entre varias categorías: las otras y su importe tal como se escribe; lo que queda es de la principal.
     var parts by remember(m.id) { mutableStateOf(m.split.map { (id, c) -> id to formatEuros(c).removeSuffix(" €") }) }
+    // Quién me debe parte; null hasta que se leen, para no borrarlas si se guarda antes.
+    var drafts by remember(m.id) { mutableStateOf<List<DebtDraft>?>(null) }
+    LaunchedEffect(m.id) { drafts = container.db.debts().ofExpense(m.id).map { DebtDraft(it.id, it.person, formatEuros(it.amountCents).removeSuffix(" €")) } }
+    val debts = drafts?.let { debtsOf(cents ?: 0, m.id, it) }
     val split = splitOf(cents ?: 0, parts.takeIf { categoryId != null }.orEmpty())
     // Lo que avisó el banco no pudo pasar después del aviso; moverlo más tarde lo restaría dos veces del saldo.
     val latest = if (m.source == Source.MANUAL) LocalDate.now() else m.localDate()
@@ -175,6 +179,7 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
                 if (kind == Kind.EXPENSE && categoryId != null) {
                     SplitEditor(categories, categoryId, parts, rest = cents?.let { c -> split?.let { c - it.values.sum() } }) { parts = it }
                 }
+                if (kind == Kind.EXPENSE) drafts?.let { ds -> DebtsEditor(ds, valid = debts != null) { drafts = it } }
             } else if (kind == Kind.INCOME) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -185,10 +190,13 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
                 }
             }
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Nota (opcional)") }, shape = RoundedCornerShape(16.dp))
-            PrimaryButton("Guardar", enabled = cents != null && cents > 0 && (kind != Kind.EXPENSE || split != null) && (kind != Kind.TRANSFER || (from != null && to != null && from != to)), modifier = Modifier.fillMaxWidth(), onClick = {
+            PrimaryButton("Guardar", enabled = cents != null && cents > 0 && (kind != Kind.EXPENSE || split != null && (drafts == null || debts != null)) && (kind != Kind.TRANSFER || (from != null && to != null && from != to)), modifier = Modifier.fillMaxWidth(), onClick = {
                 val updated = editedMovement(m, kind, cents ?: m.amountCents, name, note, categoryId, useThisMonth, refundOfId, split.orEmpty()).copy(account = account, occurredAt = movedTo(m.occurredAt, date))
                 val (f, t) = from to to
-                container.change { if (kind == Kind.TRANSFER) movements.saveTransfer(updated, f!!, t!!) else movements.saveEdit(updated) }
+                container.change {
+                    if (kind == Kind.TRANSFER) movements.saveTransfer(updated, f!!, t!!) else movements.saveEdit(updated)
+                    if (kind == Kind.EXPENSE && debts != null) movements.saveDebts(m.id, debts)
+                }
                 onDismiss()
             })
             TextButton(onClick = { container.change { movements.discard(m.id) }; onDismiss(); onUndoable("Movimiento eliminado") { movements.restore(m.id, m.status) } }, modifier = Modifier.fillMaxWidth()) {
@@ -225,4 +233,23 @@ private fun SplitEditor(categories: List<CategoryEntity>, mainId: Long?, parts: 
             }
         }
     }
+}
+
+/** Quién me debe parte de este gasto. No cambia ningún total hasta que pagan. */
+@Composable
+private fun DebtsEditor(drafts: List<DebtDraft>, valid: Boolean, onChange: (List<DebtDraft>) -> Unit) {
+    fun edit(i: Int, d: DebtDraft) = onChange(drafts.mapIndexed { j, old -> if (i == j) d else old })
+    if (drafts.isNotEmpty()) SectionLabel("Me deben")
+    drafts.forEachIndexed { i, d ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(d.person, { edit(i, d.copy(person = it)) }, Modifier.weight(1.4f), label = { Text("Quién") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+            OutlinedTextField(
+                d.amount, { edit(i, d.copy(amount = it)) }, Modifier.weight(1f), label = { Text("Cuánto (€)") }, singleLine = true, shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+            IconButton(onClick = { onChange(drafts.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Outlined.Close, contentDescription = "Quitar ${d.person}") }
+        }
+    }
+    if (!valid) Text("Pon el nombre y el importe de cada uno, sin pasar del total del gasto.", style = MaterialTheme.typography.bodySmall, color = Calma.warnText)
+    TextButton(onClick = { onChange(drafts + DebtDraft()) }) { Text(if (drafts.isEmpty()) "Me deben una parte" else "Añadir a otra persona", color = Calma.accent) }
 }

@@ -54,4 +54,14 @@ class EditTest {
         assertEquals(original, moved(4))
         assertEquals(now, moved(10))
     }
+
+    @Test
+    fun debtsNeedANameAnAmountAndCannotExceedTheExpense() {
+        fun ok(vararg d: DebtDraft) = debtsOf(3000, 7, d.toList())
+        assertEquals(listOf(app.finanzas.data.DebtEntity(4, "Ana", 1000, 7)), ok(DebtDraft(4, " Ana ", "10")))
+        assertEquals(0, ok()!!.size)
+        assertEquals(null, ok(DebtDraft(person = "Ana")))
+        assertEquals(null, ok(DebtDraft(amount = "10")))
+        assertEquals(null, ok(DebtDraft(person = "Ana", amount = "20"), DebtDraft(person = "Luis", amount = "10,01")))
+    }
 }

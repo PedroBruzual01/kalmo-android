@@ -63,7 +63,7 @@ class CapturePipeline(
         db.rawNotifications().markParsed(rawId)
         if (ev.reversal) {
             if (!seen && db.movements().byKey(key) == null) onReversal(ev, pkg, rawId)
-        } else if (!seen && db.movements().byKey(key) == null && !confirmsTransfer(ev) && !confirmsCharge(ev)) {
+        } else if (!seen && db.movements().byKey(key) == null && !confirmsTransfer(ev) && !confirmsCharge(ev) && !confirmsRepayment(ev)) {
             val recent = db.movements().recentCapturedSince(postedAt.minus(TRANSFER_WINDOW))
             when (ev.direction) {
                 Direction.OUT -> onOutgoing(ev, recent)
@@ -170,6 +170,17 @@ class CapturePipeline(
                 (app.finanzas.budget.matchesCharge(it.merchant.orEmpty(), it.amountCents, ev.merchant, ev.amountCents) || ev.method != Method.CARD && it.amountCents == ev.amountCents)
         } ?: return false
         db.movements().update(m.copy(amountCents = ev.amountCents, source = ev.source, notificationKey = ev.notificationKey, occurredAt = ev.postedAt))
+        return true
+    }
+
+    /** El banco avisa de un dinero que el usuario ya marcó como pagado en «Me deben»: es el mismo. */
+    private suspend fun confirmsRepayment(ev: ParsedEvent): Boolean {
+        if (ev.direction != Direction.IN || ev.account == null) return false
+        val m = db.movements().all().firstOrNull {
+            it.debtId != null && it.kind == Kind.REFUND && it.status != Status.DISCARDED && it.source == Source.MANUAL && it.notificationKey == null &&
+                it.account == ev.account && it.amountCents == ev.amountCents && java.time.Duration.between(it.occurredAt, ev.postedAt).abs() <= TRANSFER_WINDOW
+        } ?: return false
+        db.movements().update(m.copy(source = ev.source, notificationKey = ev.notificationKey, occurredAt = ev.postedAt))
         return true
     }
 

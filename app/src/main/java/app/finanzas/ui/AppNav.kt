@@ -70,6 +70,7 @@ import app.finanzas.ui.limits.LimitsScreen
 import app.finanzas.ui.settings.SettingsScreen
 import app.finanzas.ui.stats.StatsScreen
 import androidx.compose.foundation.layout.ColumnScope
+import app.finanzas.ui.debts.DebtsScreen
 import app.finanzas.ui.movements.DiscardedScreen
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -93,6 +94,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val REVIEW = "review"
     const val DISCARDED = "discarded"
+    const val DEBTS = "debts"
     const val ENTRY = "entry?method={method}"
     fun entry(method: Method = Method.CARD) = "entry?method=${method.name}"
 }
@@ -133,6 +135,8 @@ fun AppRoot(
     val route = backStack?.destination?.route
     val openEdit: (MovementEntity, Kind?) -> Unit = { m, k -> editing = m.id to k }
 
+    val debts by remember { container.openDebts() }.collectAsState(initial = emptyList())
+    val openDebts = { nav.navigate(Routes.DEBTS) { launchSingleTop = true } }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val onUndoable: Undoable = { message, undo ->
@@ -154,12 +158,13 @@ fun AppRoot(
             popEnterTransition = { navPopEnter(isTab) }, popExitTransition = { navPopExit(isTab) },
         ) {
             composable(Routes.HOME) {
-                HomeScreen(home, categories, onReview = { nav.navigate(Routes.REVIEW) }, onOpenMovement = { openEdit(it, null) }, onSettings = { nav.navigate(Routes.SETTINGS) }, contentPadding = padding)
+                HomeScreen(home, categories, onReview = { nav.navigate(Routes.REVIEW) }, onOpenMovement = { openEdit(it, null) }, onSettings = { nav.navigate(Routes.SETTINGS) }, debts = debts, onDebts = openDebts, contentPadding = padding)
             }
-            composable(Routes.MOVEMENTS) { MovementsScreen(categories, { openEdit(it, null) }, { nav.navigate(Routes.DISCARDED) { launchSingleTop = true } }, padding, home?.cycle) }
+            composable(Routes.MOVEMENTS) { MovementsScreen(categories, { openEdit(it, null) }, openDebts, { nav.navigate(Routes.DISCARDED) { launchSingleTop = true } }, padding, home?.cycle) }
+            composable(Routes.DEBTS) { DebtsScreen(debts, { openEdit(it, null) }, onUndoable, onBack = { nav.popBackStack() }, contentPadding = padding) }
             composable(Routes.DISCARDED) { DiscardedScreen(onBack = { nav.popBackStack() }, contentPadding = padding) }
             composable(Routes.REVIEW) {
-                ReviewScreen(home, categories, onBack = { nav.popBackStack() }, onEdit = openEdit, onAdd = { nav.navigate(Routes.entry(it)) }, onUndoable = onUndoable, contentPadding = padding)
+                ReviewScreen(home, categories, onBack = { nav.popBackStack() }, onEdit = openEdit, onAdd = { nav.navigate(Routes.entry(it)) }, onUndoable = onUndoable, debts = debts, contentPadding = padding)
             }
             composable(Routes.LIMITS) { LimitsScreen(home, categoryList, padding) }
             composable(Routes.STATS) { StatsScreen(categoryList, onExport, padding) }

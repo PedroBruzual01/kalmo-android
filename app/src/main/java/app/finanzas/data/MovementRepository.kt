@@ -5,7 +5,10 @@ import app.finanzas.budget.CHARGE_WINDOW_DAYS
 import app.finanzas.budget.DUE_PREFIX
 import app.finanzas.budget.DueCharge
 import app.finanzas.budget.IncomeChoice
+import app.finanzas.budget.OpenDebt
+import app.finanzas.budget.matchDebt
 import app.finanzas.budget.matchesCharge
+import app.finanzas.budget.openDebts
 import app.finanzas.capture.TRANSFER_WINDOW
 import app.finanzas.domain.Account
 import app.finanzas.domain.Direction
@@ -118,7 +121,7 @@ class MovementRepository(private val db: AppDatabase) {
         fun side(x: MovementEntity, direction: Direction) = x.copy(
             amountCents = m.amountCents, kind = Kind.TRANSFER, status = Status.CONFIRMED, categoryId = null, merchant = title,
             account = if (direction == Direction.OUT) from else to, direction = direction, incomeType = null,
-            fixedId = null, refundOfId = null, installmentId = null, periodicId = null,
+            fixedId = null, refundOfId = null, installmentId = null, periodicId = null, debtId = null,
         )
         val opposite = if (m.direction == Direction.OUT) Direction.IN else Direction.OUT
         val otherAccount = if (opposite == Direction.OUT) from else to
@@ -150,11 +153,62 @@ class MovementRepository(private val db: AppDatabase) {
     /** Guarda una edición manual: queda confirmada y, si es un gasto con comercio, enseña su categoría. */
     suspend fun saveEdit(m: MovementEntity) {
         if (m.kind != Kind.TRANSFER) releasePair(m.id)
-        db.movements().update(m.copy(status = if (m.status == Status.DISCARDED) m.status else Status.CONFIRMED))
+        db.movements().update(m.copy(status = if (m.status == Status.DISCARDED) m.status else Status.CONFIRMED, debtId = debtPaidBy(m)))
         val key = m.merchant?.let(::normalizeMerchant)
         if (m.kind == Kind.EXPENSE && !key.isNullOrEmpty() && m.categoryId != null) {
             db.merchantRules().upsert(MerchantRuleEntity(key, m.categoryId))
         }
+    }
+
+    /** Al enlazar a mano una devolución con un gasto, qué deuda de ese gasto paga (si hay alguna). */
+    private suspend fun debtPaidBy(m: MovementEntity): Long? {
+        if (m.kind != Kind.REFUND || m.refundOfId == null) return null
+        val debts = db.debts().ofExpense(m.refundOfId)
+        if (debts.any { it.id == m.debtId }) return m.debtId
+        val open = openDebts(debts, db.movements().all().filter { it.id != m.id })
+        return (matchDebt(open, m.merchant, m.amountCents) ?: open.singleOrNull())?.debt?.id
+    }
+
+    /** Deja las deudas de un gasto como en la hoja: las que faltan se borran; las demás conservan lo ya pagado. */
+    suspend fun saveDebts(expenseId: Long, debts: List<DebtEntity>) = db.withTransaction {
+        db.debts().ofExpense(expenseId).filter { old -> debts.none { it.id == old.id } }.forEach { db.debts().delete(it) }
+        debts.forEach { db.debts().upsert(it) }
+    }
+
+    /** Dinero prestado: sale de la cuenta como un gasto que me deben entero. */
+    suspend fun lend(person: String, cents: Long, account: String, at: Instant = Instant.now()) = db.withTransaction {
+        val name = person.trim()
+        val id = db.movements().insertIgnore(
+            MovementEntity(
+                amountCents = cents, kind = Kind.EXPENSE, status = Status.CONFIRMED, categoryId = db.categories().findByName("Otros")?.id,
+                merchant = "Préstamo a $name", note = null, method = if (account == Account.CASH) Method.CASH else Method.BIZUM, account = account,
+                source = Source.MANUAL, occurredAt = at, notificationKey = null, transferPairId = null,
+            ),
+        )
+        db.debts().upsert(DebtEntity(person = name, amountCents = cents, expenseId = id))
+    }
+
+    /** Un dinero recibido era el pago de esta deuda: pasa a ser una devolución de su gasto. */
+    suspend fun settle(movementId: Long, d: OpenDebt) {
+        val m = db.movements().get(movementId) ?: return
+        db.movements().update(
+            m.copy(kind = Kind.REFUND, status = Status.CONFIRMED, incomeType = null, categoryId = d.expense.categoryId, refundOfId = d.expense.id, debtId = d.debt.id),
+        )
+    }
+
+    /** «Me ha pagado»: si el dinero ya consta sin revisar en esa cuenta se usa ese; si no, se apunta. */
+    suspend fun payDebt(d: OpenDebt, cents: Long, account: String, at: Instant = Instant.now()) = db.withTransaction {
+        val known = db.movements().all().filter {
+            it.kind == Kind.INCOME && it.status == Status.PENDING && it.account == account && it.amountCents == cents && it.occurredAt >= d.expense.occurredAt
+        }.maxByOrNull { it.occurredAt }
+        val id = known?.id ?: db.movements().insertIgnore(
+            MovementEntity(
+                amountCents = cents, kind = Kind.REFUND, status = Status.CONFIRMED, categoryId = null, merchant = d.debt.person, note = null,
+                method = if (account == Account.CASH) Method.CASH else Method.BIZUM, account = account,
+                source = Source.MANUAL, occurredAt = at, notificationKey = null, transferPairId = null,
+            ),
+        )
+        settle(id, d)
     }
 
     /** Un gasto sin identificar (descuadre de saldo) era un Bizum enviado: queda confirmado en «Otros»; se puede editar después. */

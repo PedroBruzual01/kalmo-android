@@ -26,11 +26,11 @@ class Converters {
     entities = [
         MovementEntity::class, CategoryEntity::class, MerchantRuleEntity::class,
         FixedExpenseEntity::class, PiggyBankEntity::class, CategoryLimitEntity::class,
-        SalaryEntity::class, RawNotificationEntity::class, LimitAlertEntity::class, AccountEntity::class, InstallmentEntity::class, PeriodicEntity::class,
+        SalaryEntity::class, RawNotificationEntity::class, LimitAlertEntity::class, AccountEntity::class, InstallmentEntity::class, PeriodicEntity::class, DebtEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -46,6 +46,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun accounts(): AccountDao
     abstract fun installments(): InstallmentDao
     abstract fun periodics(): PeriodicDao
+    abstract fun debts(): DebtDao
 
     companion object {
         fun create(context: Context): AppDatabase =

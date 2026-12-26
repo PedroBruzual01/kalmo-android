@@ -56,7 +56,7 @@ import androidx.compose.ui.graphics.Color
 import app.finanzas.ui.components.shortDate
 
 @Composable
-fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEntity) -> Unit, onDiscarded: () -> Unit, contentPadding: PaddingValues, cycle: CycleRange? = null) {
+fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEntity) -> Unit, onDebts: () -> Unit, onDiscarded: () -> Unit, contentPadding: PaddingValues, cycle: CycleRange? = null) {
     val container = LocalContainer.current
     var query by remember { mutableStateOf("") }
     var byCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -79,8 +79,9 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ScreenTitle("Movimientos", modifier = Modifier.weight(1f))
+            ScreenTitle("Movimientos")
+            Row {
+                TextButton(onDebts) { Text("Me deben", color = Calma.accent) }
                 TextButton(onDiscarded) { Text("Descartados", color = Calma.muted) }
             }
         }

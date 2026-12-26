@@ -1,5 +1,6 @@
 package app.finanzas.ui.movements
 
+import app.finanzas.data.DebtEntity
 import app.finanzas.data.MovementEntity
 import app.finanzas.domain.Direction
 import app.finanzas.domain.IncomeType
@@ -70,3 +71,12 @@ fun splitOf(totalCents: Long, parts: List<Pair<Long, String>>): Map<Long, Long>?
 /** "Supermercado", o "Supermercado + Ropa" si la compra está repartida. */
 fun categoryLabel(m: MovementEntity, names: Map<Long, String>): String? =
     (listOfNotNull(m.categoryId) + m.split.keys).mapNotNull { names[it] }.joinToString(" + ").ifEmpty { null }
+
+/** Una fila de «Me deben» en la hoja, con el importe tal como se escribe. */
+data class DebtDraft(val id: Long = 0, val person: String = "", val amount: String = "")
+
+/** Las deudas escritas, o null si falta un nombre o un importe, o si entre todos deben más que el gasto. */
+fun debtsOf(totalCents: Long, expenseId: Long, drafts: List<DebtDraft>): List<DebtEntity>? {
+    val debts = drafts.map { DebtEntity(it.id, it.person.trim(), parseEuroAmount(it.amount) ?: 0, expenseId) }
+    return debts.takeIf { ds -> ds.all { it.person.isNotEmpty() && it.amountCents > 0 } && ds.sumOf { it.amountCents } <= totalCents }
+}
