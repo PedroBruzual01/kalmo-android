@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -122,6 +123,8 @@ private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>
                 "No es gasto", { container.change { movements.discard(m.id) } },
             )
         }
+        // Dinero movido entre cuentas propias: ni gasto ni ingreso, pero cambia el saldo de las dos.
+        TextButton({ onEdit(m, Kind.TRANSFER) }, Modifier.fillMaxWidth()) { Text("Es un traspaso entre mis cuentas", color = Calma.accent) }
     }
 }
 

@@ -58,7 +58,7 @@ class CapturePipeline(
         // Revolut no: reutiliza el mismo aviso de Android para pagos distintos.
         val seen = ev.source == Source.WALLET && db.rawNotifications().parsedCount(notice) > 0
         db.rawNotifications().markParsed(rawId)
-        if (!seen && db.movements().byKey(key) == null) {
+        if (!seen && db.movements().byKey(key) == null && !confirmsTransfer(ev)) {
             val recent = db.movements().recentCapturedSince(postedAt.minus(TRANSFER_WINDOW))
             when (ev.direction) {
                 Direction.OUT -> onOutgoing(ev, recent)
@@ -104,6 +104,14 @@ class CapturePipeline(
         if (id <= 0) return
         val m = db.movements().get(id)!!
         if (out) notifier.unexplained(m, accountName) else if (!classifyIncome(m)) notifier.incomeCaptured(m)
+    }
+
+    /** El banco avisa de un traspaso que el usuario ya apuntó: se guarda el aviso en ese lado y no se cuenta otra vez. */
+    private suspend fun confirmsTransfer(ev: ParsedEvent): Boolean {
+        val account = ev.account ?: return false
+        val side = db.movements().transferAwaitingNotice(account, ev.direction, ev.amountCents, ev.postedAt.minus(TRANSFER_WINDOW), ev.postedAt.plus(TRANSFER_WINDOW)) ?: return false
+        db.movements().update(side.copy(source = ev.source, notificationKey = ev.notificationKey, occurredAt = ev.postedAt))
+        return true
     }
 
     private suspend fun onOutgoing(ev: ParsedEvent, recent: List<MovementEntity>) {

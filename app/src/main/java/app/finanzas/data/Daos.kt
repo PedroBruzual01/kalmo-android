@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import app.finanzas.domain.Direction
 import java.time.Instant
 import java.time.LocalDate
 
@@ -51,6 +52,14 @@ interface MovementDao {
     /** Gastos a los que se puede enlazar una devolución: los de antes de ella, los más recientes primero. */
     @Query("SELECT * FROM movements WHERE kind = 'EXPENSE' AND status != 'DISCARDED' AND occurredAt <= :until ORDER BY occurredAt DESC LIMIT 30")
     suspend fun expensesBefore(until: Instant): List<MovementEntity>
+
+    /** Un lado de un traspaso que la app ya capturó suelto (gasto o ingreso por revisar, o traspaso sin pareja). */
+    @Query("SELECT * FROM movements WHERE account = :account AND direction = :direction AND amountCents = :cents AND transferPairId IS NULL AND (status = 'PENDING' OR (kind = 'TRANSFER' AND status = 'CONFIRMED')) AND id != :except AND occurredAt BETWEEN :from AND :to ORDER BY occurredAt DESC LIMIT 1")
+    suspend fun looseTransferSide(account: String, direction: Direction, cents: Long, from: Instant, to: Instant, except: Long): MovementEntity?
+
+    /** Lado de un traspaso puesto por el usuario o la app, del que todavía no ha llegado el aviso del banco. */
+    @Query("SELECT * FROM movements WHERE account = :account AND direction = :direction AND amountCents = :cents AND kind = 'TRANSFER' AND source = 'MANUAL' AND notificationKey IS NULL AND status != 'DISCARDED' AND occurredAt BETWEEN :from AND :to ORDER BY occurredAt DESC LIMIT 1")
+    suspend fun transferAwaitingNotice(account: String, direction: Direction, cents: Long, from: Instant, to: Instant): MovementEntity?
 
     @Query("SELECT * FROM movements") suspend fun all(): List<MovementEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(ms: List<MovementEntity>)

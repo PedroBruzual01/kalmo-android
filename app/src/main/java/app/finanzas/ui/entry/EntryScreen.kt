@@ -65,6 +65,7 @@ import app.finanzas.ui.change
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.PrimaryButton
 import app.finanzas.ui.components.SectionLabel
+import app.finanzas.ui.components.TransferAccounts
 import app.finanzas.ui.components.appear
 import app.finanzas.ui.components.iconFor
 import app.finanzas.ui.theme.Calma
@@ -89,6 +90,15 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
     var date by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var pickingDate by remember { mutableStateOf(false) }
     var accountKey by rememberSaveable { mutableStateOf<String?>(null) }
+    // Traspaso: por defecto, de la cuenta de la nómina a la otra cuenta de banco.
+    var from by rememberSaveable { mutableStateOf<String?>(null) }
+    var to by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(accounts) {
+        if (from == null && to == null && accounts.size > 1) {
+            from = (accounts.firstOrNull { it.salary } ?: accounts.first()).key
+            to = (accounts.firstOrNull { it.key != from && it.key != Account.CASH } ?: accounts.first { it.key != from }).key
+        }
+    }
     LaunchedEffect(method, accounts) {
         val salaryKey = accounts.firstOrNull { it.salary }?.key ?: accounts.firstOrNull { it.key != Account.CASH }?.key
         accountKey = when {
@@ -111,15 +121,15 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver") }
-            Text(if (kind == Kind.EXPENSE) "Nuevo gasto" else "Nuevo ingreso", style = MaterialTheme.typography.titleLarge)
+            Text(when (kind) { Kind.EXPENSE -> "Nuevo gasto"; Kind.TRANSFER -> "Nuevo traspaso"; else -> "Nuevo ingreso" }, style = MaterialTheme.typography.titleLarge)
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().appear(0)) {
-                listOf(Kind.EXPENSE to "Gasto", Kind.INCOME to "Ingreso").forEachIndexed { i, (k, label) ->
-                    SegmentedButton(kind == k, { kind = k }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+                listOf(Kind.EXPENSE to "Gasto", Kind.INCOME to "Ingreso", Kind.TRANSFER to "Traspaso").forEachIndexed { i, (k, label) ->
+                    SegmentedButton(kind == k, { kind = k }, SegmentedButtonDefaults.itemShape(i, 3), icon = {}) { Text(label, maxLines = 1) }
                 }
             }
             OutlinedTextField(
@@ -130,7 +140,7 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                 shape = RoundedCornerShape(16.dp),
             )
-            OutlinedTextField(
+            if (kind != Kind.TRANSFER) OutlinedTextField(
                 concept, { concept = it.take(60) }, Modifier.fillMaxWidth().appear(2),
                 label = { Text("Concepto") }, placeholder = { Text(if (kind == Kind.EXPENSE) "Café, gasolina, cena con Ana…" else "Venta Wallapop, trabajo…") },
                 singleLine = true, shape = RoundedCornerShape(16.dp),
@@ -150,7 +160,8 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
                     )
                 }
             }
-            Column(Modifier.appear(3), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (kind == Kind.TRANSFER) TransferAccounts(accounts, from, to) { f, t -> from = f; to = t }
+            else Column(Modifier.appear(3), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Cómo")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(Method.CARD to "Tarjeta", Method.BIZUM to "Bizum", Method.CASH to "Efectivo").forEach { (m, label) ->
@@ -181,10 +192,13 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
         }
         PrimaryButton(
             if (cents == null) "Escribe el importe" else "Guardar · ${formatEuros(cents)}",
-            enabled = cents != null, modifier = Modifier.fillMaxWidth().padding(20.dp),
+            enabled = cents != null && (kind != Kind.TRANSFER || (from != null && to != null && from != to)), modifier = Modifier.fillMaxWidth().padding(20.dp),
             onClick = {
                 val c = cents ?: return@PrimaryButton
-                container.change { movements.addManual(concept, c, method, categoryId, kind, at = entryInstant(date, Instant.now()), account = accountKey) }
+                val at = entryInstant(date, Instant.now())
+                val (f, t) = from to to
+                if (kind == Kind.TRANSFER) container.change { movements.addTransfer(c, f!!, t!!, at) }
+                else container.change { movements.addManual(concept, c, method, categoryId, kind, at = at, account = accountKey) }
                 onDone()
             },
         )

@@ -1,7 +1,10 @@
 package app.finanzas.data
 
+import androidx.room.withTransaction
 import app.finanzas.budget.IncomeChoice
+import app.finanzas.capture.TRANSFER_WINDOW
 import app.finanzas.domain.Account
+import app.finanzas.domain.Direction
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
@@ -58,8 +61,54 @@ class MovementRepository(private val db: AppDatabase) {
         if (key.isNotEmpty() && category != null) db.merchantRules().upsert(MerchantRuleEntity(key, category))
     }
 
+    /** Traspaso escrito a mano: sale de una cuenta y entra en otra. Si un lado ya se capturó suelto, se usa ese. */
+    suspend fun addTransfer(cents: Long, from: String, to: String, at: Instant = Instant.now()) = db.withTransaction {
+        val out = looseSide(from, Direction.OUT, cents, at, except = 0)
+            ?: db.movements().get(db.movements().insertIgnore(transferSide(cents, from, Direction.OUT, at)))!!
+        saveTransfer(out, from, to)
+    }
+
+    /**
+     * Convierte `m` (con lo ya editado) en un traspaso y deja apuntado el otro lado en la otra cuenta:
+     * actualiza su pareja si la tiene, usa un movimiento suelto que encaje o la crea. Así cuadran los dos saldos.
+     */
+    suspend fun saveTransfer(m: MovementEntity, from: String, to: String) = db.withTransaction {
+        require(from != to) { "Un traspaso necesita dos cuentas distintas" }
+        val names = db.accounts().all().associate { it.key to it.name }
+        val title = "${names[from] ?: from} → ${names[to] ?: to}"
+        fun side(x: MovementEntity, direction: Direction) = x.copy(
+            amountCents = m.amountCents, kind = Kind.TRANSFER, status = Status.CONFIRMED, categoryId = null, merchant = title,
+            account = if (direction == Direction.OUT) from else to, direction = direction, incomeType = null,
+            fixedId = null, refundOfId = null, installmentId = null, periodicId = null,
+        )
+        val opposite = if (m.direction == Direction.OUT) Direction.IN else Direction.OUT
+        val otherAccount = if (opposite == Direction.OUT) from else to
+        val other = m.transferPairId?.let { db.movements().get(it) }?.takeIf { it.status != Status.DISCARDED }
+            ?: looseSide(otherAccount, opposite, m.amountCents, m.occurredAt, except = m.id)
+        val otherId = other?.id ?: db.movements().insertIgnore(transferSide(m.amountCents, otherAccount, opposite, m.occurredAt))
+        val saved = other ?: db.movements().get(otherId)!!
+        db.movements().update(side(saved, opposite).copy(transferPairId = m.id))
+        db.movements().update(side(m, m.direction).copy(transferPairId = otherId))
+    }
+
+    private suspend fun looseSide(account: String, direction: Direction, cents: Long, at: Instant, except: Long) =
+        db.movements().looseTransferSide(account, direction, cents, at.minus(TRANSFER_WINDOW), at.plus(TRANSFER_WINDOW), except)
+
+    private fun transferSide(cents: Long, account: String, direction: Direction, at: Instant) = MovementEntity(
+        amountCents = cents, kind = Kind.TRANSFER, status = Status.CONFIRMED, categoryId = null, merchant = null, note = null,
+        method = Method.TRANSFER, account = account, source = Source.MANUAL, occurredAt = at, notificationKey = null,
+        transferPairId = null, direction = direction,
+    )
+
+    /** Al dejar de ser traspaso, el otro lado desaparece si lo puso la app; si lo dijo el banco, se queda suelto. */
+    private suspend fun releasePair(id: Long) {
+        val pair = db.movements().get(id)?.transferPairId?.let { db.movements().get(it) } ?: return
+        db.movements().update(if (pair.notificationKey == null && pair.source == Source.MANUAL) pair.copy(status = Status.DISCARDED) else pair.copy(transferPairId = null))
+    }
+
     /** Guarda una edición manual: queda confirmada y, si es un gasto con comercio, enseña su categoría. */
     suspend fun saveEdit(m: MovementEntity) {
+        if (m.kind != Kind.TRANSFER) releasePair(m.id)
         db.movements().update(m.copy(status = if (m.status == Status.DISCARDED) m.status else Status.CONFIRMED))
         val key = m.merchant?.let(::normalizeMerchant)
         if (m.kind == Kind.EXPENSE && !key.isNullOrEmpty() && m.categoryId != null) {
@@ -77,6 +126,8 @@ class MovementRepository(private val db: AppDatabase) {
     suspend fun discard(id: Long) {
         val m = db.movements().get(id) ?: return
         db.movements().update(m.copy(status = Status.DISCARDED))
+        // Un traspaso son dos lados: quitar solo uno descuadraría la otra cuenta.
+        m.transferPairId?.let { db.movements().get(it) }?.let { db.movements().update(it.copy(status = Status.DISCARDED)) }
     }
 }
 

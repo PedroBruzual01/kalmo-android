@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.finanzas.data.CategoryEntity
 import app.finanzas.data.MovementEntity
+import app.finanzas.domain.Account
+import app.finanzas.domain.Direction
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
 import app.finanzas.domain.formatEuros
@@ -44,14 +47,14 @@ import app.finanzas.ui.change
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.PrimaryButton
 import app.finanzas.ui.components.SectionLabel
+import app.finanzas.ui.components.TransferAccounts
 import app.finanzas.ui.components.iconFor
 import app.finanzas.ui.components.shortDate
 import app.finanzas.ui.home.localDate
 import androidx.compose.ui.text.style.TextOverflow
 import app.finanzas.ui.theme.Calma
 
-private val KINDS = listOf(Kind.EXPENSE to "Gasto", Kind.INCOME to "Ingreso", Kind.REFUND to "Devolución")
-private val KINDS_WITH_TRANSFER = KINDS + (Kind.TRANSFER to "Traspaso")
+private val KINDS = listOf(Kind.EXPENSE to "Gasto", Kind.INCOME to "Ingreso", Kind.REFUND to "Devolución", Kind.TRANSFER to "Traspaso")
 
 /** Editar cualquier movimiento: importe, concepto, categoría, tipo, nota, o eliminarlo. */
 @Composable
@@ -70,6 +73,16 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
     var refundOfId by remember(m.id) { mutableStateOf(m.refundOfId) }
     var expenses by remember(m.id) { mutableStateOf(emptyList<MovementEntity>()) }
     LaunchedEffect(m.id) { expenses = container.db.movements().expensesBefore(m.occurredAt) }
+    // Traspaso: el lado de este movimiento es su cuenta; el otro, el de su pareja o la otra cuenta de banco.
+    val accounts by container.db.accounts().observeAll().collectAsState(initial = emptyList())
+    var from by remember(m.id) { mutableStateOf<String?>(null) }
+    var to by remember(m.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(m.id, accounts.size) {
+        if (accounts.isEmpty()) return@LaunchedEffect
+        val other = m.transferPairId?.let { container.db.movements().get(it) }?.account
+            ?: accounts.firstOrNull { it.key != m.account && it.key != Account.CASH }?.key.takeIf { m.account != null }
+        if (m.direction == Direction.OUT) { from = m.account; to = other } else { from = other; to = m.account }
+    }
     val cents = parseEuroAmount(amount)
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Calma.surface) {
@@ -81,17 +94,17 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
             if (m.kind == Kind.TRANSFER) {
                 Text("No cuenta como gasto ni como ingreso. Si no era un traspaso, cambia el tipo y guarda.", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
             }
-            val kinds = if (m.kind == Kind.TRANSFER) KINDS_WITH_TRANSFER else KINDS
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                kinds.forEachIndexed { i, (k, label) ->
-                    SegmentedButton(selected = kind == k, onClick = { kind = k }, shape = SegmentedButtonDefaults.itemShape(i, kinds.size)) { Text(label) }
+                KINDS.forEachIndexed { i, (k, label) ->
+                    SegmentedButton(selected = kind == k, onClick = { kind = k }, shape = SegmentedButtonDefaults.itemShape(i, KINDS.size), icon = {}) { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
                 }
             }
             OutlinedTextField(
                 amount, { amount = it }, Modifier.fillMaxWidth(), label = { Text("Importe (€)") }, singleLine = true,
                 isError = cents == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(16.dp),
             )
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Concepto") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+            if (kind == Kind.TRANSFER) TransferAccounts(accounts, from, to) { f, t -> from = f; to = t }
+            else OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Concepto") }, singleLine = true, shape = RoundedCornerShape(16.dp))
             if (kind == Kind.REFUND && expenses.isNotEmpty()) {
                 SectionLabel("¿De qué gasto?")
                 Text("Elige la compra que te devuelven: contará solo tu parte.", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
@@ -138,9 +151,10 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
                 }
             }
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Nota (opcional)") }, shape = RoundedCornerShape(16.dp))
-            PrimaryButton("Guardar", enabled = cents != null && cents > 0, modifier = Modifier.fillMaxWidth(), onClick = {
+            PrimaryButton("Guardar", enabled = cents != null && cents > 0 && (kind != Kind.TRANSFER || (from != null && to != null && from != to)), modifier = Modifier.fillMaxWidth(), onClick = {
                 val updated = editedMovement(m, kind, cents ?: m.amountCents, name, note, categoryId, useThisMonth, refundOfId)
-                container.change { movements.saveEdit(updated) }
+                val (f, t) = from to to
+                container.change { if (kind == Kind.TRANSFER) movements.saveTransfer(updated, f!!, t!!) else movements.saveEdit(updated) }
                 onDismiss()
             })
             TextButton(onClick = { container.change { movements.discard(m.id) }; onDismiss() }, modifier = Modifier.fillMaxWidth()) {

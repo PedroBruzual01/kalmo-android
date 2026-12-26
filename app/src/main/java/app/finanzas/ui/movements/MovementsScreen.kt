@@ -32,6 +32,7 @@ import app.finanzas.ui.components.dayTitle
 import app.finanzas.ui.home.localDate
 import app.finanzas.ui.theme.Calma
 import app.finanzas.ui.theme.Numbers
+import app.finanzas.domain.Direction
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Status
 import app.finanzas.domain.formatEuros
@@ -67,7 +68,7 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
     val period = picked ?: cycle
     val searching = query.isNotBlank()
     // `all` sigue entero para «tu parte»/«de Lidl» aunque la devolución caiga en otro periodo.
-    val movements = if (searching || period == null) all else all.filter { it.localDate() in period }
+    val movements = (if (searching || period == null) all else all.filter { it.localDate() in period }).withoutTransferArrivals()
     val byDay = movements.groupBy { it.localDate() }
 
     LazyColumn(
@@ -182,3 +183,7 @@ fun groupByCategory(ms: List<MovementEntity>, names: Map<Long, String>): List<Ca
         live.filter { it.kind == kind }.takeIf { it.isNotEmpty() }?.let { CategoryGroup(title, it.sumOf { m -> m.amountCents }, it) }
     return spending + listOfNotNull(other(Kind.INCOME, "Ingresos"), other(Kind.TRANSFER, "Traspasos"))
 }
+
+/** Un traspaso son dos apuntes (sale de una cuenta y entra en otra): en las listas se enseña solo la salida. */
+fun List<MovementEntity>.withoutTransferArrivals(): List<MovementEntity> =
+    filterNot { it.kind == Kind.TRANSFER && it.direction == Direction.IN && it.transferPairId != null }
