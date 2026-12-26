@@ -42,6 +42,8 @@ import app.finanzas.ui.components.MovementRow
 import app.finanzas.ui.components.ProgressBar
 import app.finanzas.ui.components.AnimatedEuros
 import app.finanzas.ui.components.appear
+import app.finanzas.budget.DueCharge
+import app.finanzas.schedule.reviewTitle
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import app.finanzas.ui.components.monthName
@@ -76,7 +78,7 @@ fun HomeScreen(
         }
         item { BalanceCard(state, onSettings, Modifier.appear(0)) }
         item { Hero(state, Modifier.appear(1)) }
-        if (state.pending.isNotEmpty()) item { PendingCard(state.pending, onReview, Modifier.appear(2).animateItem()) }
+        if (state.pending.isNotEmpty() || state.charges.isNotEmpty()) item { PendingCard(state.pending, state.charges, onReview, Modifier.appear(2).animateItem()) }
         state.warnings.forEach { w ->
             item {
                 Text(
@@ -146,13 +148,13 @@ private fun Hero(state: HomeState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PendingCard(pending: List<MovementEntity>, onReview: () -> Unit, modifier: Modifier = Modifier) {
+private fun PendingCard(pending: List<MovementEntity>, charges: List<DueCharge>, onReview: () -> Unit, modifier: Modifier = Modifier) {
     CalmaCard(modifier) {
         Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CategoryIcon("Schedule")
             Column(Modifier.weight(1f)) {
-                Text(if (pending.size == 1) "1 movimiento por revisar" else "${pending.size} movimientos por revisar", style = MaterialTheme.typography.titleSmall)
-                Text(pending.joinToString(", ") { it.merchant ?: formatEuros(it.amountCents) }, style = MaterialTheme.typography.bodySmall, color = Calma.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(reviewTitle(pending.size, charges.size), style = MaterialTheme.typography.titleSmall)
+                Text((charges.map { it.name } + pending.map { it.merchant ?: formatEuros(it.amountCents) }).joinToString(", "), style = MaterialTheme.typography.bodySmall, color = Calma.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Button(
                 onClick = onReview, shape = RoundedCornerShape(24.dp),

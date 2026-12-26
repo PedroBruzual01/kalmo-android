@@ -37,6 +37,15 @@ import app.finanzas.ui.components.PrimaryButton
 import app.finanzas.ui.components.ScreenTitle
 import app.finanzas.ui.components.SecondaryButton
 import app.finanzas.ui.components.SectionLabel
+import app.finanzas.budget.DueCharge
+import app.finanzas.ui.components.shortDate
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import app.finanzas.ui.home.HomeState
 import app.finanzas.ui.theme.Calma
 import app.finanzas.ui.theme.Numbers
@@ -69,6 +78,9 @@ fun ReviewScreen(
                 style = MaterialTheme.typography.bodyMedium, color = Calma.muted,
             )
         }
+        val charges = state?.charges.orEmpty()
+        if (charges.isNotEmpty()) item { SectionLabel("Cobros por confirmar (${charges.size})") }
+        items(charges, key = { it.key }) { c -> ChargeItem(c, Modifier.animateItem()) }
         if (pending.isNotEmpty()) item { SectionLabel("Por revisar (${pending.size})") }
         items(pending, key = { it.id }) { m -> PendingItem(m, categories, onEdit, Modifier.animateItem()) }
         item {
@@ -83,6 +95,36 @@ fun ReviewScreen(
                 PrimaryButton("No hay nada más · cerrar el día", { container.change { closeDay() }; onBack() }, Modifier.fillMaxWidth(), color = Calma.ink)
                 if (streak > 0) Text("$streak ${if (streak == 1) "día seguido" else "días seguidos"} con el día cerrado", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = Calma.muted)
             }
+        }
+    }
+}
+
+/** Un cobro previsto cuyo día ya llegó y del que el banco no ha avisado. Hay que decir de qué cuenta salió. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChargeItem(c: DueCharge, modifier: Modifier = Modifier) {
+    val container = LocalContainer.current
+    val accounts by container.db.accounts().observeAll().collectAsState(initial = emptyList())
+    var account by remember(c.key) { mutableStateOf(c.account) }
+    CalmaCard(modifier) {
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text("¿Se ha cobrado ${c.name}?", style = MaterialTheme.typography.titleSmall)
+                Text("Tocaba el ${shortDate(c.date)}. ¿De qué cuenta salió?", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
+            }
+            Text(formatEuros(c.amountCents), style = Numbers.merge(MaterialTheme.typography.titleMedium))
+        }
+        FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            accounts.forEach { a ->
+                FilterChip(
+                    account == a.key, { account = a.key }, label = { Text(a.name) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Calma.accentSoft, selectedLabelColor = Calma.accentDark),
+                )
+            }
+        }
+        Column(Modifier.padding(top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton(if (account == null) "Elige la cuenta" else "Sí, se ha cobrado", { account?.let { a -> container.change { movements.confirmCharge(c, a) } } }, Modifier.fillMaxWidth(), enabled = account != null)
+            SecondaryButton("Este mes no", { container.change { movements.skipCharge(c) } }, Modifier.fillMaxWidth())
         }
     }
 }

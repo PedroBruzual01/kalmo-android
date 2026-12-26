@@ -1,7 +1,10 @@
 package app.finanzas.data
 
 import androidx.room.withTransaction
+import app.finanzas.budget.CHARGE_WINDOW_DAYS
+import app.finanzas.budget.DueCharge
 import app.finanzas.budget.IncomeChoice
+import app.finanzas.budget.matchesCharge
 import app.finanzas.capture.TRANSFER_WINDOW
 import app.finanzas.domain.Account
 import app.finanzas.domain.Direction
@@ -13,6 +16,9 @@ import app.finanzas.domain.Status
 import app.finanzas.domain.keywordCategory
 import app.finanzas.domain.normalizeMerchant
 import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 /** Operaciones sobre movimientos que tienen reglas de negocio (aprender categorías, descartar…). */
 class MovementRepository(private val db: AppDatabase) {
@@ -59,6 +65,38 @@ class MovementRepository(private val db: AppDatabase) {
         )
         val key = normalizeMerchant(name)
         if (key.isNotEmpty() && category != null) db.merchantRules().upsert(MerchantRuleEntity(key, category))
+    }
+
+    /**
+     * «Sí, se ha cobrado»: apunta el cobro en su día y en la cuenta elegida. Si el dinero ya constaba suelto (un gasto sin
+     * identificar del mismo importe, o uno con ese nombre), se usa ese movimiento en vez de apuntar otro.
+     */
+    suspend fun confirmCharge(c: DueCharge, account: String, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()) = db.withTransaction {
+        val category = c.categoryId ?: db.suggestCategory(c.name)
+        val known = db.movements().all().filter {
+            it.account == account && it.kind == Kind.EXPENSE && it.status != Status.DISCARDED &&
+                it.fixedId == null && it.installmentId == null && it.periodicId == null &&
+                abs(ChronoUnit.DAYS.between(c.date, it.occurredAt.atZone(zone).toLocalDate())) <= CHARGE_WINDOW_DAYS &&
+                (it.status == Status.PENDING && it.amountCents == c.amountCents || matchesCharge(c.name, c.amountCents, it.merchant, it.amountCents))
+        }.minByOrNull { abs(ChronoUnit.DAYS.between(c.date, it.occurredAt.atZone(zone).toLocalDate())) }
+        if (known != null) db.movements().update(c.link(known).copy(status = Status.CONFIRMED, merchant = c.name, categoryId = known.categoryId ?: category))
+        else db.movements().insertIgnore(chargeMovement(c, account, category, Status.CONFIRMED, now, zone))
+    }
+
+    /** «Este mes no»: queda descartado, así no toca el saldo y no se vuelve a preguntar. */
+    suspend fun skipCharge(c: DueCharge, zone: ZoneId = ZoneId.systemDefault()) {
+        db.movements().insertIgnore(chargeMovement(c, null, c.categoryId, Status.DISCARDED, Instant.now(), zone))
+    }
+
+    private fun chargeMovement(c: DueCharge, account: String?, categoryId: Long?, status: Status, now: Instant, zone: ZoneId): MovementEntity {
+        // A mediodía de su día, nunca en el futuro.
+        val at = minOf(now, c.date.atTime(12, 0).atZone(zone).toInstant())
+        return c.link(
+            MovementEntity(
+                amountCents = c.amountCents, kind = Kind.EXPENSE, status = status, categoryId = categoryId, merchant = c.name, note = null,
+                method = Method.TRANSFER, account = account, source = Source.MANUAL, occurredAt = at, notificationKey = c.key, transferPairId = null,
+            ),
+        )
     }
 
     /** Traspaso escrito a mano: sale de una cuenta y entra en otra. Si un lado ya se capturó suelto, se usa ese. */

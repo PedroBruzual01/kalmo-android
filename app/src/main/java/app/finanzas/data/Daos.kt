@@ -61,6 +61,13 @@ interface MovementDao {
     @Query("SELECT * FROM movements WHERE account = :account AND direction = :direction AND amountCents = :cents AND kind = 'TRANSFER' AND source = 'MANUAL' AND notificationKey IS NULL AND status != 'DISCARDED' AND occurredAt BETWEEN :from AND :to ORDER BY occurredAt DESC LIMIT 1")
     suspend fun transferAwaitingNotice(account: String, direction: Direction, cents: Long, from: Instant, to: Instant): MovementEntity?
 
+    /** Cobros de fijos, aplazados y pagos periódicos, también los descartados (= «este mes no»). */
+    @Query("SELECT * FROM movements WHERE fixedId IS NOT NULL OR installmentId IS NOT NULL OR periodicId IS NOT NULL")
+    fun observeLinkedCharges(): Flow<List<MovementEntity>>
+
+    @Query("SELECT * FROM movements WHERE fixedId IS NOT NULL OR installmentId IS NOT NULL OR periodicId IS NOT NULL")
+    suspend fun linkedCharges(): List<MovementEntity>
+
     @Query("SELECT * FROM movements") suspend fun all(): List<MovementEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(ms: List<MovementEntity>)
     @Query("DELETE FROM movements") suspend fun clear()

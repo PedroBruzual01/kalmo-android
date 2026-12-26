@@ -7,6 +7,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.finanzas.FinanzasApp
 import app.finanzas.R
+import app.finanzas.budget.dueCharges
 import app.finanzas.capture.ActionReceiver
 import app.finanzas.capture.Channels
 import app.finanzas.capture.Extras
@@ -49,11 +50,12 @@ class AlarmReceiver : BroadcastReceiver() {
         val expenses = ms.filter { it.kind == Kind.EXPENSE }
         val registered = expenses.count { it.status == Status.CONFIRMED }
         val pendingCount = container.db.movements().pendingCount()
+        val charges = container.db.let { dueCharges(it.fixedExpenses().all(), it.installments().all(), it.periodics().all(), it.movements().linkedCharges(), today).size }
         val n = NotificationCompat.Builder(context, Channels.REMINDERS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Repaso del día")
-            .setStyle(NotificationCompat.BigTextStyle().bigText(reviewText(registered, pendingCount)))
-            .setContentText(reviewText(registered, pendingCount))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reviewText(registered, pendingCount, charges)))
+            .setContentText(reviewText(registered, pendingCount, charges))
             .setContentIntent(openAppIntent(context, 700_001) { putExtra(Extras.OPEN, Extras.OPEN_REVIEW) })
             .addAction(0, "Nada más", ActionReceiver.intent(context, ActionReceiver.CLOSE_DAY, 0))
             .addAction(0, "Añadir", openAppIntent(context, 700_002) { putExtra(Extras.OPEN, Extras.OPEN_ENTRY) })

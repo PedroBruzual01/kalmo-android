@@ -2,6 +2,8 @@ package app.finanzas.ui.home
 
 import app.finanzas.budget.BudgetSummary
 import app.finanzas.budget.CycleRange
+import app.finanzas.budget.DueCharge
+import app.finanzas.budget.dueCharges
 import app.finanzas.budget.aggregate
 import app.finanzas.budget.currentCycle
 import app.finanzas.budget.limitProgress
@@ -35,6 +37,8 @@ data class HomeInputs(
     val accounts: List<AccountEntity> = emptyList(),
     val installments: List<app.finanzas.data.InstallmentEntity> = emptyList(),
     val periodics: List<app.finanzas.data.PeriodicEntity> = emptyList(),
+    /** Movimientos unidos a un fijo, aplazado o pago periódico, también los descartados. */
+    val linkedCharges: List<MovementEntity> = emptyList(),
 )
 
 data class HomeState(
@@ -47,6 +51,8 @@ data class HomeState(
     val balances: List<AccountBalance> = emptyList(),
     /** Lo fijo del mes por partes ("Fijos", "Aplazados"…), solo las que tienen importe. */
     val commitments: List<Pair<String, Long>> = emptyList(),
+    /** Cobros cuyo día ya llegó y que no constan: se pregunta en el repaso. */
+    val charges: List<DueCharge> = emptyList(),
 ) {
     val totalCents: Long get() = balances.sumOf { it.cents }
     val committedCents: Long get() = commitments.sumOf { it.second }
@@ -93,5 +99,6 @@ fun buildHomeState(i: HomeInputs): HomeState {
         warnings = warnings,
         balances = accountBalances(i.accounts, i.movements),
         commitments = commitments,
+        charges = dueCharges(i.fixed, i.installments, i.periodics, i.linkedCharges, i.today, i.zone),
     )
 }

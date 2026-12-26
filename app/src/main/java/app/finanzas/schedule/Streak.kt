@@ -11,11 +11,18 @@ fun nextStreak(lastClosed: LocalDate?, today: LocalDate, current: Int): Int = wh
     else -> 1
 }
 
-fun reviewText(registered: Int, pending: Int): String {
+fun reviewText(registered: Int, pending: Int, charges: Int = 0): String {
     val reg = if (registered == 1) "1 gasto registrado" else "$registered gastos registrados"
     val pend = if (pending > 0) " y $pending por revisar" else ""
-    return "$reg$pend. ¿Has enviado algún Bizum o pagado en efectivo?"
+    val due = when (charges) { 0 -> ""; 1 -> " Tienes 1 cobro por confirmar."; else -> " Tienes $charges cobros por confirmar." }
+    return "$reg$pend.$due ¿Has enviado algún Bizum o pagado en efectivo?"
 }
+
+/** "2 movimientos por revisar", "1 cobro por confirmar" o los dos juntos. */
+fun reviewTitle(pending: Int, charges: Int): String = listOfNotNull(
+    if (charges > 0) (if (charges == 1) "1 cobro por confirmar" else "$charges cobros por confirmar") else null,
+    if (pending > 0) (if (pending == 1) "1 movimiento por revisar" else "$pending movimientos por revisar") else null,
+).joinToString(" y ")
 
 /** Título y texto del resumen del domingo. */
 fun weeklyText(thisWeekCents: Long, lastWeekCents: Long, topCategory: String?): Pair<String, String> {

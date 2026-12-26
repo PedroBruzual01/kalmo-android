@@ -58,7 +58,7 @@ class CapturePipeline(
         // Revolut no: reutiliza el mismo aviso de Android para pagos distintos.
         val seen = ev.source == Source.WALLET && db.rawNotifications().parsedCount(notice) > 0
         db.rawNotifications().markParsed(rawId)
-        if (!seen && db.movements().byKey(key) == null && !confirmsTransfer(ev)) {
+        if (!seen && db.movements().byKey(key) == null && !confirmsTransfer(ev) && !confirmsCharge(ev)) {
             val recent = db.movements().recentCapturedSince(postedAt.minus(TRANSFER_WINDOW))
             when (ev.direction) {
                 Direction.OUT -> onOutgoing(ev, recent)
@@ -111,6 +111,20 @@ class CapturePipeline(
         val account = ev.account ?: return false
         val side = db.movements().transferAwaitingNotice(account, ev.direction, ev.amountCents, ev.postedAt.minus(TRANSFER_WINDOW), ev.postedAt.plus(TRANSFER_WINDOW)) ?: return false
         db.movements().update(side.copy(source = ev.source, notificationKey = ev.notificationKey, occurredAt = ev.postedAt))
+        return true
+    }
+
+    /** El banco avisa de un cobro que el usuario ya confirmó: se queda uno solo, con el importe y la hora del banco. */
+    private suspend fun confirmsCharge(ev: ParsedEvent): Boolean {
+        if (ev.direction != Direction.OUT) return false
+        val window = java.time.Duration.ofDays(app.finanzas.budget.CHARGE_WINDOW_DAYS)
+        val m = db.movements().linkedCharges().firstOrNull {
+            it.status != Status.DISCARDED && it.notificationKey?.startsWith(app.finanzas.budget.DUE_PREFIX) == true &&
+                (ev.account == null || it.account == ev.account) && java.time.Duration.between(it.occurredAt, ev.postedAt).abs() <= window &&
+                // Con tarjeta hace falta que coincida el nombre: el mismo importe en otra tienda es otra compra.
+                (app.finanzas.budget.matchesCharge(it.merchant.orEmpty(), it.amountCents, ev.merchant, ev.amountCents) || ev.method != Method.CARD && it.amountCents == ev.amountCents)
+        } ?: return false
+        db.movements().update(m.copy(amountCents = ev.amountCents, source = ev.source, notificationKey = ev.notificationKey, occurredAt = ev.postedAt))
         return true
     }
 

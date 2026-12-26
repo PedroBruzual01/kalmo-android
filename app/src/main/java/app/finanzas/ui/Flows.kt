@@ -26,7 +26,7 @@ fun AppContainer.homeState(): Flow<HomeState> = combine(
     listOf(
         db.movements().observeAll(), db.salaries().observeAll(), db.fixedExpenses().observeAll(),
         db.piggyBanks().observeAll(), db.limits().observeAll(), db.categories().observeAll(),
-        settings.savingsMonthlyCents, settings.salaryApproxCents, db.accounts().observeAll(), db.installments().observeAll(), db.periodics().observeAll(),
+        settings.savingsMonthlyCents, settings.salaryApproxCents, db.accounts().observeAll(), db.installments().observeAll(), db.periodics().observeAll(), db.movements().observeLinkedCharges(),
     ),
 ) { v ->
     buildHomeState(
@@ -43,6 +43,7 @@ fun AppContainer.homeState(): Flow<HomeState> = combine(
             accounts = v[8] as List<AccountEntity>,
             installments = v[9] as List<app.finanzas.data.InstallmentEntity>,
             periodics = v[10] as List<app.finanzas.data.PeriodicEntity>,
+            linkedCharges = v[11] as List<MovementEntity>,
         ),
     )
 }

@@ -48,6 +48,12 @@ class TextsTest {
         reviewText(3, 2),
     )
 
+    @Test fun reviewMentionsChargesToConfirm() {
+        assertEquals("1 gasto registrado. Tienes 2 cobros por confirmar. ¿Has enviado algún Bizum o pagado en efectivo?", reviewText(1, 0, 2))
+        assertEquals("1 cobro por confirmar y 3 movimientos por revisar", reviewTitle(3, 1))
+        assertEquals("1 movimiento por revisar", reviewTitle(1, 0))
+    }
+
     @Test fun reviewTextSingularAndNoPending() = assertEquals(
         "1 gasto registrado. ¿Has enviado algún Bizum o pagado en efectivo?",
         reviewText(1, 0),
