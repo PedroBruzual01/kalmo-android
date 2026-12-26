@@ -97,6 +97,17 @@ class GenericParserTest {
     }
 
     @Test
+    fun paymentsThatHaveNotHappenedAreIgnored() {
+        assertNull(parse("Verifica tu pago de Bizum 💵", "Pulsa para confirmar tu pago de Bizum de 12,50 € a TIENDA SOL"))
+        assertNull(parse("Verifica el pago", "Estás realizando un pago online con tarjeta de 18,49 € a TIENDA SOL. Pulsa para verificarlo"))
+        assertNull(parse("Recordatorio de pago", "Tu pago de 14,59 € a TIENDA SOL está programado para mañana"))
+        assertNull(parse("Pago rechazado", "Hemos rechazado un pago de 20 € en TIENDA SOL"))
+        // El que sí se ha hecho se apunta, aunque invite a tocarlo.
+        assertEquals(1250L, parse("Pago por Bizum completado 💵", "Has pagado 12,50 € a TIENDA SOL")!!.amountCents)
+        assertEquals(1250L, parse("Pago confirmado", "Has pagado 12,50 € a TIENDA SOL. Pulsa para ver los detalles")!!.amountCents)
+    }
+
+    @Test
     fun noDirectionWordsMeansNoGuess() {
         assertNull(parse("Aviso", "Movimiento de 12,50 € en tu cuenta"))
     }

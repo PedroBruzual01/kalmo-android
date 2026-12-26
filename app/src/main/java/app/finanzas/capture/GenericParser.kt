@@ -17,6 +17,8 @@ import java.time.Instant
 object GenericParser {
     private val amount = Regex("""([+\-−]?)\s*(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR\b)""")
     private val promo = listOf("hasta", "puntos", "%", "consigue", "gana ", "oferta", "promocion", "descuento", "sorteo", "llevate", "invita", "precio", "cashback")
+    // Aún no se ha pagado (hay que confirmarlo o es para otro día) o no se llegó a pagar.
+    private val notYet = Regex("""\bverifica\b|\bpara (confirmar|verificar|autorizar)|\bprogramad[oa] para\b|\brechazad[oa]\b|\bdenegad[oa]\b""")
     private val balance = listOf("saldo", "disponible")
     private val incoming = Regex("""\b(has recibido|recibid[oa]|te ha (enviado|pagado|devuelto)|te han (enviado|pagado)|ingreso|abon[oa]|abonad[oa]|nomina|reembolso|devuelto)\b""")
     private val outgoing = Regex("""\b(has pagado|pag[oa]|pagad[oa]|compra|gastado|cargo|cargad[oa]|has enviado|enviad[oa]|retirada|reintegro|adeudo|recibo|domiciliacion|transferencia (realizada|emitida))\b""")
@@ -26,7 +28,7 @@ object GenericParser {
     fun parse(title: String, text: String, postedAt: Instant, key: String): ParsedEvent? {
         val full = "$title\n$text"
         val plain = stripAccents(full.lowercase())
-        if (promo.any { it in plain }) return null
+        if (promo.any { it in plain } || notYet.containsMatchIn(plain)) return null
         // El saldo no es el importe del pago: se quitan las frases que hablan de saldo.
         val sentences = full.split(Regex("""\n|(?<=\.)\s+""")).filterNot { s -> balance.any { it in stripAccents(s.lowercase()) } }
         val (sentence, m) = sentences.firstNotNullOfOrNull { s -> amount.find(s)?.let { s to it } } ?: return null
