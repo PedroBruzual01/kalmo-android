@@ -5,6 +5,7 @@ import app.finanzas.budget.shareOf
 import app.finanzas.data.DebtEntity
 import app.finanzas.data.MovementEntity
 import app.finanzas.domain.Direction
+import app.finanzas.domain.IncomeCategory
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
 import app.finanzas.domain.formatEuros
@@ -24,6 +25,7 @@ fun editedMovement(
     useThisMonth: Boolean,
     refundOfId: Long? = m.refundOfId,
     split: Map<Long, Long> = m.split,
+    incomeCategory: IncomeCategory? = m.shownIncome,
 ): MovementEntity = m.copy(
     amountCents = cents,
     merchant = name.ifBlank { null },
@@ -32,10 +34,11 @@ fun editedMovement(
     categoryId = if (kind == Kind.INCOME || kind == Kind.TRANSFER) null else categoryId,
     incomeType = when {
         kind != Kind.INCOME -> null
-        m.incomeType == IncomeType.SALARY -> IncomeType.SALARY
+        incomeCategory == IncomeCategory.SALARY -> IncomeType.SALARY
         useThisMonth -> IncomeType.EXTRA_USED
         else -> IncomeType.EXTRA_SAVED
     },
+    incomeCategory = if (kind == Kind.INCOME) incomeCategory else null,
     transferPairId = if (kind == Kind.TRANSFER) m.transferPairId else null,
     refundOfId = if (kind == Kind.REFUND) refundOfId else null,
     split = if (kind == Kind.EXPENSE) split else emptyMap(),
@@ -70,6 +73,9 @@ fun splitOf(totalCents: Long, parts: List<Pair<Long, String>>): Map<Long, Long>?
     val split = parts.associate { (id, text) -> id to (parseEuroAmount(text) ?: 0L) }
     return split.takeIf { s -> s.values.all { it > 0 } && (s.isEmpty() || s.values.sum() < totalCents) }
 }
+
+/** Nombre de un movimiento en las listas: un ingreso sin concepto se llama como su tipo («Nómina»). */
+fun movementTitle(m: MovementEntity): String = m.merchant ?: m.shownIncome?.label ?: "Sin concepto"
 
 /** "Supermercado", o "Supermercado + Ropa" si la compra está repartida. */
 fun categoryLabel(m: MovementEntity, names: Map<Long, String>): String? =

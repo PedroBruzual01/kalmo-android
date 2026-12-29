@@ -29,6 +29,18 @@ enum class Status { PENDING, CONFIRMED, DISCARDED }
 /** Qué tipo de ingreso es. Los extras van al ahorro por defecto (EXTRA_SAVED) y no suman a "te quedan". */
 enum class IncomeType { SALARY, EXTRA_SAVED, EXTRA_USED }
 
+/** De qué es un ingreso, para verlo y agruparlo. No cambia las cuentas, salvo la nómina (IncomeType.SALARY). */
+enum class IncomeCategory(val label: String, val iconKey: String) {
+    SALARY("Nómina", "Payments"),
+    EXTRA_PAY("Paga extra", "Stars"),
+    SIDE_JOB("Trabajo extra", "Work"),
+    SALE("Venta", "Sell"),
+    GIFT("Regalo", "CardGiftcard"),
+    INTEREST("Intereses", "Savings"),
+    BENEFIT("Ayudas", "VolunteerActivism"),
+    OTHER("Otros ingresos", "MoreHoriz"),
+}
+
 /** Resultado de interpretar una notificación de pago o de ingreso. */
 data class ParsedEvent(
     val source: Source,

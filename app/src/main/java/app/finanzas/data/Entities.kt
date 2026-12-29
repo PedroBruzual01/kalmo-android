@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.finanzas.domain.Direction
+import app.finanzas.domain.IncomeCategory
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
@@ -53,7 +54,11 @@ data class MovementEntity(
     @ColumnInfo(defaultValue = "") val split: Map<Long, Long> = emptyMap(),
     /** Solo para REFUND: la deuda que paga (ver DebtEntity). */
     val debtId: Long? = null,
-)
+    /** Solo para INCOME: de qué es. Se lee con `shownIncome`, porque la nómina manda en `incomeType`. */
+    val incomeCategory: IncomeCategory? = null,
+) {
+    val shownIncome: IncomeCategory? get() = if (incomeType == IncomeType.SALARY) IncomeCategory.SALARY else incomeCategory
+}
 
 /**
  * Una cuenta del usuario. `key` es lo que guardan los movimientos (no cambia al renombrar).

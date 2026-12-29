@@ -31,6 +31,7 @@ class BackupManagerTest {
         Seed.populate(db)
         db.movements().insertIgnore(movement(amountCents = 250, key = "k1", categoryId = 2).copy(split = mapOf(3L to 100L)))
         db.movements().insertIgnore(movement(amountCents = 195000, kind = Kind.INCOME).copy(incomeType = IncomeType.SALARY, note = "nómina \"con comillas\""))
+        db.movements().insertIgnore(movement(kind = Kind.INCOME, key = "k2").copy(incomeCategory = app.finanzas.domain.IncomeCategory.SALE))
         db.merchantRules().upsert(MerchantRuleEntity("starbucks", 2))
         db.fixedExpenses().upsert(FixedExpenseEntity(name = "Gimnasio", amountCents = 3990, dayOfMonth = 5, matchKeyword = "gimnasio", categoryId = null))
         db.piggyBanks().upsert(PiggyBankEntity(name = "Seguro", targetCents = 30000, monthlyCents = 5000, savedCents = 15000, dueMonth = 3))

@@ -48,6 +48,7 @@ import app.finanzas.AppContainer
 import app.finanzas.data.MovementEntity
 import app.finanzas.domain.Kind
 import app.finanzas.domain.formatEuros
+import app.finanzas.ui.movements.movementTitle
 import app.finanzas.ui.theme.Calma
 import app.finanzas.ui.theme.Numbers
 import java.time.LocalDate
@@ -133,12 +134,12 @@ fun MovementRow(m: MovementEntity, categoryName: String?, iconKey: String?, show
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        CategoryIcon(iconKey)
+        CategoryIcon(m.shownIncome?.iconKey ?: iconKey)
         Column(Modifier.weight(1f)) {
-            Text(m.merchant ?: "Sin concepto", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(movementTitle(m), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub = when (m.kind) {
                 Kind.TRANSFER -> "Traspaso entre cuentas"
-                Kind.INCOME -> "Ingreso"
+                Kind.INCOME -> m.shownIncome?.label?.takeIf { it != movementTitle(m) } ?: "Ingreso"
                 Kind.REFUND -> "Devolución · ${categoryName ?: ""}"
                 Kind.EXPENSE -> categoryName ?: "Sin categoría"
             }

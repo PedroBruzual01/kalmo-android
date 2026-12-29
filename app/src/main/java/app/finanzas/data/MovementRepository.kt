@@ -7,6 +7,7 @@ import app.finanzas.budget.DueCharge
 import app.finanzas.budget.IncomeChoice
 import app.finanzas.budget.OpenDebt
 import app.finanzas.budget.matchDebt
+import app.finanzas.budget.isSalaryDay
 import app.finanzas.budget.linkedToCharge
 import app.finanzas.budget.matchesCharge
 import app.finanzas.budget.openDebts
@@ -14,6 +15,7 @@ import app.finanzas.budget.shareOf
 import app.finanzas.capture.TRANSFER_WINDOW
 import app.finanzas.domain.Account
 import app.finanzas.domain.Direction
+import app.finanzas.domain.IncomeCategory
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
@@ -29,6 +31,25 @@ import kotlin.math.abs
 /** Operaciones sobre movimientos que tienen reglas de negocio (aprender categorías, descartar…). */
 class MovementRepository(private val db: AppDatabase) {
 
+    /** Hace el cambio y deja al día las nóminas que abren cada mes, si el movimiento lo era o pasa a serlo. */
+    private suspend fun <T> inStep(id: Long, change: suspend () -> T): T = db.withTransaction {
+        val before = db.movements().get(id)
+        val result = change()
+        syncSalaries(before, db.movements().get(id))
+        result
+    }
+
+    private suspend fun syncSalaries(vararg touched: MovementEntity?) {
+        fun day(m: MovementEntity) = m.occurredAt.atZone(ZoneId.systemDefault()).toLocalDate()
+        val days = touched.filterNotNull().filter { it.incomeType == IncomeType.SALARY }.map(::day).distinct()
+        if (days.isEmpty()) return
+        val salaries = db.movements().all().filter { it.incomeType == IncomeType.SALARY && it.status != Status.DISCARDED }
+        for (d in days) {
+            val cents = salaries.filter { day(it) == d }.sumOf { it.amountCents }
+            if (cents > 0 && isSalaryDay(d)) db.salaries().upsert(SalaryEntity(d, cents)) else db.salaries().delete(d)
+        }
+    }
+
     /** Confirma el movimiento y recuerda la categoría para ese comercio (la última confirmada manda). */
     suspend fun confirm(id: Long, categoryId: Long?) {
         val m = db.movements().get(id) ?: return
@@ -39,13 +60,13 @@ class MovementRepository(private val db: AppDatabase) {
     }
 
     /** Respuesta del usuario a "Has recibido X € · ¿Qué es?". */
-    suspend fun classifyIncome(id: Long, choice: IncomeChoice, categoryId: Long?) {
-        val m = db.movements().get(id) ?: return
+    suspend fun classifyIncome(id: Long, choice: IncomeChoice, categoryId: Long?, incomeCategory: IncomeCategory? = null) = inStep(id) {
+        val m = db.movements().get(id) ?: return@inStep
         db.movements().update(
             when (choice) {
-                IncomeChoice.EXTRA_TO_SAVINGS -> m.copy(status = Status.CONFIRMED, kind = Kind.INCOME, incomeType = IncomeType.EXTRA_SAVED)
+                IncomeChoice.EXTRA_TO_SAVINGS -> m.copy(status = Status.CONFIRMED, kind = Kind.INCOME, incomeCategory = incomeCategory, incomeType = if (incomeCategory == IncomeCategory.SALARY) IncomeType.SALARY else IncomeType.EXTRA_SAVED)
                 IncomeChoice.EXTRA_USE_THIS_MONTH -> m.copy(status = Status.CONFIRMED, kind = Kind.INCOME, incomeType = IncomeType.EXTRA_USED)
-                IncomeChoice.REFUND -> m.copy(status = Status.CONFIRMED, kind = Kind.REFUND, incomeType = null, categoryId = categoryId)
+                IncomeChoice.REFUND -> m.copy(status = Status.CONFIRMED, kind = Kind.REFUND, incomeType = null, incomeCategory = null, categoryId = categoryId)
                 IncomeChoice.IGNORE -> m.copy(status = Status.DISCARDED)
             },
         )
@@ -57,18 +78,24 @@ class MovementRepository(private val db: AppDatabase) {
      */
     suspend fun addManual(
         name: String, amountCents: Long, method: Method, categoryId: Long?, kind: Kind, at: Instant = Instant.now(),
-        account: String? = if (method == Method.CASH) Account.CASH else null,
+        account: String? = if (method == Method.CASH) Account.CASH else null, incomeCategory: IncomeCategory? = null,
     ) {
         val category = if (kind == Kind.EXPENSE) categoryId else null
-        db.movements().insertIgnore(
+        val id = db.movements().insertIgnore(
             MovementEntity(
                 amountCents = amountCents, kind = kind, status = Status.CONFIRMED, categoryId = category,
-                merchant = name.trim().ifEmpty { if (kind == Kind.INCOME) "Ingreso" else "Gasto" }, note = null, method = method,
+                merchant = name.trim().ifEmpty { if (kind == Kind.INCOME) incomeCategory?.label ?: "Ingreso" else "Gasto" }, note = null, method = method,
                 account = account,
                 source = Source.MANUAL, occurredAt = at, notificationKey = null, transferPairId = null,
-                incomeType = if (kind == Kind.INCOME) IncomeType.EXTRA_SAVED else null,
+                incomeType = when {
+                    kind != Kind.INCOME -> null
+                    incomeCategory == IncomeCategory.SALARY -> IncomeType.SALARY
+                    else -> IncomeType.EXTRA_SAVED
+                },
+                incomeCategory = incomeCategory.takeIf { kind == Kind.INCOME },
             ),
         )
+        syncSalaries(db.movements().get(id))
         val key = normalizeMerchant(name)
         if (key.isNotEmpty() && category != null) db.merchantRules().upsert(MerchantRuleEntity(key, category))
     }
@@ -123,13 +150,13 @@ class MovementRepository(private val db: AppDatabase) {
      * Convierte `m` (con lo ya editado) en un traspaso y deja apuntado el otro lado en la otra cuenta:
      * actualiza su pareja si la tiene, usa un movimiento suelto que encaje o la crea. Así cuadran los dos saldos.
      */
-    suspend fun saveTransfer(m: MovementEntity, from: String, to: String) = db.withTransaction {
+    suspend fun saveTransfer(m: MovementEntity, from: String, to: String) = inStep(m.id) {
         require(from != to) { "Un traspaso necesita dos cuentas distintas" }
         val names = db.accounts().all().associate { it.key to it.name }
         val title = "${names[from] ?: from} → ${names[to] ?: to}"
         fun side(x: MovementEntity, direction: Direction) = x.copy(
             amountCents = m.amountCents, kind = Kind.TRANSFER, status = Status.CONFIRMED, categoryId = null, merchant = title,
-            account = if (direction == Direction.OUT) from else to, direction = direction, incomeType = null,
+            account = if (direction == Direction.OUT) from else to, direction = direction, incomeType = null, incomeCategory = null,
             fixedId = null, refundOfId = null, installmentId = null, periodicId = null, debtId = null,
         )
         val opposite = if (m.direction == Direction.OUT) Direction.IN else Direction.OUT
@@ -160,7 +187,7 @@ class MovementRepository(private val db: AppDatabase) {
     }
 
     /** Guarda una edición manual: queda confirmada y, si es un gasto con comercio, enseña su categoría. */
-    suspend fun saveEdit(m: MovementEntity) {
+    suspend fun saveEdit(m: MovementEntity) = inStep(m.id) {
         if (m.kind != Kind.TRANSFER) releasePair(m.id)
         val debtId = debtPaidBy(m)
         val wasLinked = db.movements().get(m.id)?.refundOfId != null
@@ -212,10 +239,10 @@ class MovementRepository(private val db: AppDatabase) {
     }
 
     /** Un dinero recibido era el pago de esta deuda: pasa a ser una devolución de su gasto. */
-    suspend fun settle(movementId: Long, d: OpenDebt) {
-        val m = db.movements().get(movementId) ?: return
+    suspend fun settle(movementId: Long, d: OpenDebt) = inStep(movementId) {
+        val m = db.movements().get(movementId) ?: return@inStep
         db.movements().update(
-            linkRefund(m, d.expense).copy(kind = Kind.REFUND, status = Status.CONFIRMED, incomeType = null, categoryId = d.expense.categoryId, refundOfId = d.expense.id, debtId = d.debt.id),
+            linkRefund(m, d.expense).copy(kind = Kind.REFUND, status = Status.CONFIRMED, incomeType = null, incomeCategory = null, categoryId = d.expense.categoryId, refundOfId = d.expense.id, debtId = d.debt.id),
         )
     }
 
@@ -241,8 +268,8 @@ class MovementRepository(private val db: AppDatabase) {
     }
 
     /** "No es un gasto": se conserva marcado como descartado para no volver a capturarlo. */
-    suspend fun discard(id: Long) {
-        val m = db.movements().get(id) ?: return
+    suspend fun discard(id: Long) = inStep(id) {
+        val m = db.movements().get(id) ?: return@inStep
         db.movements().update(m.copy(status = Status.DISCARDED))
         // Un traspaso son dos lados: quitar solo uno descuadraría la otra cuenta.
         m.transferPairId?.let { db.movements().get(it) }?.let { db.movements().update(it.copy(status = Status.DISCARDED)) }
@@ -252,10 +279,10 @@ class MovementRepository(private val db: AppDatabase) {
      * Recupera un movimiento descartado (los dos lados, si era un traspaso). Al deshacer vuelve al estado que tenía (`status`);
      * desde la lista, lo capturado vuelve al repaso, para decir qué fue, y lo escrito a mano queda confirmado.
      */
-    suspend fun restore(id: Long, status: Status? = null) = db.withTransaction {
-        val m = db.movements().get(id)?.takeIf { it.status == Status.DISCARDED } ?: return@withTransaction
+    suspend fun restore(id: Long, status: Status? = null) = inStep(id) {
+        val m = db.movements().get(id)?.takeIf { it.status == Status.DISCARDED } ?: return@inStep
         // «Este mes no» (cobro sin cuenta) no era dinero movido: se borra la respuesta y se vuelve a preguntar.
-        if (m.account == null && m.notificationKey?.startsWith(DUE_PREFIX) == true) return@withTransaction db.movements().delete(m)
+        if (m.account == null && m.notificationKey?.startsWith(DUE_PREFIX) == true) return@inStep db.movements().delete(m)
         val to = status ?: if (m.source == Source.MANUAL || m.kind == Kind.TRANSFER) Status.CONFIRMED else Status.PENDING
         db.movements().update(m.copy(status = to))
         m.transferPairId?.let { db.movements().get(it) }?.let { db.movements().update(it.copy(status = to)) }

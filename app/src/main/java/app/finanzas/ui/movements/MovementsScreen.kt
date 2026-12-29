@@ -132,7 +132,7 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
         }
         if (byCategory) {
             groupByCategory(movements, names).forEach { g ->
-                item(key = "cat-${g.title}") {
+                item(key = "cat-${g.movements.first().kind == Kind.INCOME}-${g.title}") {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
                         SectionLabel(g.title, Modifier.weight(1f))
                         Text(formatEuros(g.totalCents), style = Numbers.merge(MaterialTheme.typography.labelMedium), color = Calma.muted)
@@ -177,7 +177,7 @@ data class CategoryGroup(val title: String, val totalCents: Long, val movements:
 
 /**
  * Movimientos agrupados: los gastos por categoría (gasto neto = gastos − devoluciones, el mayor primero),
- * y al final los ingresos y los traspasos. Dentro de cada grupo, en el orden en que llegan.
+ * y al final los ingresos por tipo y los traspasos. Dentro de cada grupo, en el orden en que llegan.
  */
 fun groupByCategory(ms: List<MovementEntity>, names: Map<Long, String>): List<CategoryGroup> {
     val live = ms.filter { it.status != Status.DISCARDED }
@@ -193,7 +193,10 @@ fun groupByCategory(ms: List<MovementEntity>, names: Map<Long, String>): List<Ca
         .sortedByDescending { it.totalCents }
     fun other(kind: Kind, title: String) =
         live.filter { it.kind == kind }.takeIf { it.isNotEmpty() }?.let { CategoryGroup(title, it.sumOf { m -> m.amountCents }, it) }
-    return spending + listOfNotNull(other(Kind.INCOME, "Ingresos"), other(Kind.TRANSFER, "Traspasos"))
+    val incomes = live.filter { it.kind == Kind.INCOME }.groupBy { it.shownIncome }
+        .map { (type, group) -> CategoryGroup(type?.label ?: "Ingresos", group.sumOf { it.amountCents }, group) }
+        .sortedByDescending { it.totalCents }
+    return spending + incomes + listOfNotNull(other(Kind.TRANSFER, "Traspasos"))
 }
 
 /** Un traspaso son dos apuntes (sale de una cuenta y entra en otra): en las listas se enseña solo la salida. */

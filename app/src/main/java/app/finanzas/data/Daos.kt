@@ -166,6 +166,7 @@ interface SalaryDao {
     @Query("SELECT * FROM salaries ORDER BY date") suspend fun all(): List<SalaryEntity>
     @Upsert suspend fun upsert(s: SalaryEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(ss: List<SalaryEntity>)
+    @Query("DELETE FROM salaries WHERE date = :date") suspend fun delete(date: LocalDate)
     @Query("DELETE FROM salaries") suspend fun clear()
 }
 

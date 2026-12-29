@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.finanzas.budget.IncomeChoice
 import app.finanzas.data.CategoryEntity
 import app.finanzas.data.MovementEntity
+import app.finanzas.domain.IncomeCategory
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Source
 import app.finanzas.domain.Method
@@ -33,6 +34,7 @@ import app.finanzas.capture.accountLabel
 import app.finanzas.ui.Undoable
 import app.finanzas.ui.change
 import app.finanzas.ui.components.CalmaCard
+import app.finanzas.ui.components.IncomeTypes
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.PrimaryButton
 import app.finanzas.ui.components.ScreenTitle
@@ -171,8 +173,10 @@ private fun PendingItem(m: MovementEntity, categories: Map<Long, CategoryEntity>
                 "Ignorar", { container.change { movements.classifyIncome(m.id, IncomeChoice.IGNORE, null) }; undo() },
             )
         } else if (m.kind == Kind.INCOME) {
+            var type by remember(m.id) { mutableStateOf(m.shownIncome) }
+            IncomeTypes(type, Modifier.padding(top = 4.dp)) { type = it }
             ReviewActions(
-                "Extra al ahorro", { container.change { movements.classifyIncome(m.id, IncomeChoice.EXTRA_TO_SAVINGS, null) } },
+                if (type == IncomeCategory.SALARY) "Es mi nómina" else "Extra al ahorro", { container.change { movements.classifyIncome(m.id, IncomeChoice.EXTRA_TO_SAVINGS, null, type) } },
                 "Devolución", { onEdit(m, Kind.REFUND) },
                 "Ignorar", { container.change { movements.classifyIncome(m.id, IncomeChoice.IGNORE, null) }; undo() },
             )

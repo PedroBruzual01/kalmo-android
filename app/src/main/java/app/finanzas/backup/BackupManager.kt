@@ -15,6 +15,7 @@ import app.finanzas.data.PiggyBankEntity
 import app.finanzas.data.SalaryEntity
 import app.finanzas.data.AccountEntity
 import app.finanzas.domain.Direction
+import app.finanzas.domain.IncomeCategory
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
@@ -87,7 +88,7 @@ private fun MovementEntity.toJson() = JSONObject()
     .putOpt("account", account).put("source", source.name).put("occurredAt", occurredAt.toEpochMilli())
     .putOpt("notificationKey", notificationKey).putOpt("transferPairId", transferPairId).put("direction", direction.name)
     .putOpt("incomeType", incomeType?.name).putOpt("fixedId", fixedId).put("approximate", approximate).putOpt("refundOfId", refundOfId).putOpt("installmentId", installmentId).putOpt("periodicId", periodicId)
-    .put("split", Converters().splitToString(split)).putOpt("debtId", debtId)
+    .put("split", Converters().splitToString(split)).putOpt("debtId", debtId).putOpt("incomeCategory", incomeCategory?.name)
 
 private fun JSONObject.toMovement() = MovementEntity(
     id = getLong("id"), amountCents = getLong("amountCents"), kind = Kind.valueOf(getString("kind")), status = Status.valueOf(getString("status")),
@@ -98,4 +99,5 @@ private fun JSONObject.toMovement() = MovementEntity(
     direction = Direction.valueOf(getString("direction")), incomeType = optStringOrNull("incomeType")?.let(IncomeType::valueOf),
     fixedId = optLongOrNull("fixedId"), approximate = optBoolean("approximate", false), refundOfId = optLongOrNull("refundOfId"), installmentId = optLongOrNull("installmentId"), periodicId = optLongOrNull("periodicId"),
     split = Converters().stringToSplit(optString("split")), debtId = optLongOrNull("debtId"),
+    incomeCategory = optStringOrNull("incomeCategory")?.let(IncomeCategory::valueOf),
 )

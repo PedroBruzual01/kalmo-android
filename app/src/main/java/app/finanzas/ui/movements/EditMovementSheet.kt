@@ -40,6 +40,7 @@ import app.finanzas.data.CategoryEntity
 import app.finanzas.data.MovementEntity
 import app.finanzas.domain.Account
 import app.finanzas.domain.Direction
+import app.finanzas.domain.IncomeCategory
 import app.finanzas.domain.IncomeType
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Source
@@ -57,6 +58,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import java.time.LocalDate
+import app.finanzas.ui.components.IncomeTypes
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.PrimaryButton
 import app.finanzas.ui.components.SectionLabel
@@ -83,6 +85,7 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
     var kind by remember(m.id) { mutableStateOf(presetKind ?: m.kind) }
     var categoryId by remember(m.id) { mutableStateOf(m.categoryId) }
     var useThisMonth by remember(m.id) { mutableStateOf(m.incomeType == IncomeType.EXTRA_USED) }
+    var incomeCategory by remember(m.id) { mutableStateOf(m.shownIncome) }
     var account by remember(m.id) { mutableStateOf(m.account) }
     var date by remember(m.id) { mutableStateOf(m.localDate()) }
     var pickingDate by remember { mutableStateOf(false) }
@@ -181,7 +184,8 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
                 }
                 if (kind == Kind.EXPENSE) drafts?.let { ds -> DebtsEditor(cents ?: 0, ds, valid = debts != null) { drafts = it } }
             } else if (kind == Kind.INCOME) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                IncomeTypes(incomeCategory) { incomeCategory = it }
+                if (incomeCategory != IncomeCategory.SALARY) Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Usar este mes", style = MaterialTheme.typography.titleSmall)
                         Text("Si no, va al ahorro y no suma a «te quedan».", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
@@ -191,7 +195,7 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
             }
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Nota (opcional)") }, shape = RoundedCornerShape(16.dp))
             PrimaryButton("Guardar", enabled = cents != null && cents > 0 && (kind != Kind.EXPENSE || split != null && (drafts == null || debts != null)) && (kind != Kind.TRANSFER || (from != null && to != null && from != to)), modifier = Modifier.fillMaxWidth(), onClick = {
-                val updated = editedMovement(m, kind, cents ?: m.amountCents, name, note, categoryId, useThisMonth, refundOfId, split.orEmpty()).copy(account = account, occurredAt = movedTo(m.occurredAt, date))
+                val updated = editedMovement(m, kind, cents ?: m.amountCents, name, note, categoryId, useThisMonth, refundOfId, split.orEmpty(), incomeCategory).copy(account = account, occurredAt = movedTo(m.occurredAt, date))
                 val (f, t) = from to to
                 container.change {
                     if (kind == Kind.TRANSFER) movements.saveTransfer(updated, f!!, t!!) else movements.saveEdit(updated)

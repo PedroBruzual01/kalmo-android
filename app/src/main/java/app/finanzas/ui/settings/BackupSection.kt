@@ -65,7 +65,7 @@ suspend fun AppContainer.exportDays(zone: ZoneId = ZoneId.systemDefault()): List
         MovementRow(
             date = m.localDate(zone),
             concept = m.merchant ?: m.note.orEmpty(),
-            category = m.categoryId?.let { cats[it] }.orEmpty(),
+            category = (m.shownIncome?.label ?: m.categoryId?.let { cats[it] }).orEmpty(),
             kind = when (m.kind) { Kind.EXPENSE -> "Gasto"; Kind.INCOME -> "Ingreso"; Kind.REFUND -> "Devolución"; Kind.TRANSFER -> "Traspaso" },
             method = when (m.method) { Method.CARD -> "Tarjeta"; Method.BIZUM -> "Bizum"; Method.CASH -> "Efectivo"; Method.TRANSFER -> "Transferencia" },
             account = accountLabel(m.account, accounts),

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.finanzas.data.suggestCategory
 import app.finanzas.domain.Account
+import app.finanzas.domain.IncomeCategory
 import app.finanzas.domain.Kind
 import app.finanzas.domain.Method
 import app.finanzas.domain.formatEuros
@@ -62,6 +63,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import app.finanzas.entry.isAmountInput
 import app.finanzas.ui.change
+import app.finanzas.ui.components.IncomeTypes
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.PrimaryButton
 import app.finanzas.ui.components.SectionLabel
@@ -81,6 +83,7 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
     var concept by rememberSaveable { mutableStateOf("") }
     var method by rememberSaveable { mutableStateOf(initialMethod) }
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var incomeCategory by rememberSaveable { mutableStateOf<IncomeCategory?>(null) }
     // Mientras el usuario no elija una categoría, se sugiere a partir del concepto.
     var pickedByUser by rememberSaveable { mutableStateOf(false) }
     val categories by container.db.categories().observeAll().collectAsState(initial = emptyList())
@@ -175,6 +178,7 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
                     }
                 }
             }
+            if (kind == Kind.INCOME) IncomeTypes(incomeCategory, Modifier.appear(4)) { incomeCategory = it }
             if (kind == Kind.EXPENSE) {
                 Column(Modifier.appear(4), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionLabel("Categoría")
@@ -198,7 +202,7 @@ fun EntryScreen(initialMethod: Method, onDone: () -> Unit) {
                 val at = entryInstant(date, Instant.now())
                 val (f, t) = from to to
                 if (kind == Kind.TRANSFER) container.change { movements.addTransfer(c, f!!, t!!, at) }
-                else container.change { movements.addManual(concept, c, method, categoryId, kind, at = at, account = accountKey) }
+                else container.change { movements.addManual(concept, c, method, categoryId, kind, at = at, account = accountKey, incomeCategory = incomeCategory) }
                 onDone()
             },
         )

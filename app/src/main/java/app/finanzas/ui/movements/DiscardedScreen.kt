@@ -53,7 +53,7 @@ fun DiscardedScreen(onBack: () -> Unit, contentPadding: PaddingValues) {
             CalmaCard(Modifier.animateItem()) {
                 Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(m.merchant ?: "Sin concepto", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(movementTitle(m), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(listOfNotNull(shortDate(m.localDate()), formatEuros(m.amountCents), m.note).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Calma.muted)
                     }
                     TextButton(onClick = { container.change { movements.restore(m.id) } }) { Text("Recuperar", color = Calma.accent) }
