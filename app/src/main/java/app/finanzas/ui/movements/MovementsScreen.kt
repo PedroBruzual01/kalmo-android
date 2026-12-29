@@ -27,6 +27,7 @@ import app.finanzas.data.MovementEntity
 import app.finanzas.ui.components.CalmaCard
 import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.MovementRow
+import app.finanzas.ui.components.PeriodPicker
 import app.finanzas.ui.components.ScreenTitle
 import app.finanzas.ui.components.SectionLabel
 import app.finanzas.ui.components.UnderlineTabs
@@ -46,9 +47,6 @@ import app.finanzas.budget.byCategory
 import app.finanzas.budget.nextCycle
 import app.finanzas.budget.previousCycle
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material3.IconButton
 import app.finanzas.ui.components.shortDate
 
 @Composable
@@ -95,17 +93,10 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
         }
         if (!searching && period != null) item {
             val isCurrent = cycle == null || period == cycle
-            fun label(d: LocalDate) = shortDate(d) + if (d.year != today.year) " ${d.year}" else ""
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { picked = previousCycle(period, dates) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Periodo anterior") }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${label(period.start)} – ${label(period.endInclusive)}", style = MaterialTheme.typography.titleSmall)
-                    if (isCurrent) Text("Periodo actual", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
-                }
-                IconButton(onClick = { picked = nextCycle(period, dates).takeIf { it != cycle } }, enabled = !isCurrent) {
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Periodo siguiente")
-                }
-            }
+            PeriodPicker(
+                period, isCurrent, onPrevious = { picked = previousCycle(period, dates) },
+                onNext = if (isCurrent) null else ({ picked = nextCycle(period, dates).takeIf { it != cycle } }),
+            )
         }
         if (movements.isEmpty()) item {
             Text(if (searching) "Nada coincide con «$query»." else "No hay movimientos en este periodo.", color = Calma.muted, style = MaterialTheme.typography.bodyMedium)
