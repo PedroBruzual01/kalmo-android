@@ -1,6 +1,7 @@
 package app.finanzas.ui
 
 import app.finanzas.budget.CycleRange
+import app.finanzas.budget.refundsLikeTheirExpense
 import app.finanzas.data.CategoryEntity
 import app.finanzas.data.PiggyBankEntity
 import app.finanzas.data.movement
@@ -30,6 +31,28 @@ class StatsTest {
             listOf("Supermercado" to 21000L, "Comer fuera" to 15400L, "Sin categoría" to 500L),
             byCategory(ms, cats),
         )
+    }
+
+    @Test
+    fun byCategoryIncludesFixedInstallmentsAndPeriodicCharges() {
+        val ms = listOf(
+            movement(amountCents = 1000, categoryId = 1),
+            movement(amountCents = 3000, categoryId = 1).copy(fixedId = 1),
+            movement(amountCents = 4000, categoryId = 2).copy(installmentId = 1),
+            movement(amountCents = 25000, categoryId = 2).copy(periodicId = 1),
+        )
+        assertEquals(listOf("Comer fuera" to 29000L, "Supermercado" to 4000L), byCategory(ms, cats))
+    }
+
+    @Test
+    fun aLinkedRefundLowersTheCategoryOfItsExpense() {
+        val trip = movement(amountCents = 22500, categoryId = 1).copy(id = 5, installmentId = 1)
+        val paid = movement(amountCents = 15000, kind = Kind.REFUND, categoryId = 2).copy(id = 6, refundOfId = 5, installmentId = 1)
+        assertEquals(listOf("Supermercado" to 7500L), byCategory(listOf(trip, paid).refundsLikeTheirExpense(), cats))
+        // Aunque el gasto sea de otro periodo; y si está repartido o ya no existe, la devolución se queda en su categoría.
+        assertEquals(1L, listOf(paid).refundsLikeTheirExpense(listOf(trip)).single().categoryId)
+        assertEquals(2L, listOf(paid).refundsLikeTheirExpense(emptyList()).single().categoryId)
+        assertEquals(2L, listOf(paid).refundsLikeTheirExpense(listOf(trip.copy(split = mapOf(2L to 100L)))).single().categoryId)
     }
 
     @Test

@@ -46,6 +46,7 @@ import app.finanzas.budget.CycleRange
 import app.finanzas.budget.byCategory
 import app.finanzas.budget.nextCycle
 import app.finanzas.budget.previousCycle
+import app.finanzas.budget.refundsLikeTheirExpense
 import androidx.compose.foundation.layout.Column
 import app.finanzas.ui.components.shortDate
 
@@ -102,7 +103,7 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
             Text(if (searching) "Nada coincide con «$query»." else "No hay movimientos en este periodo.", color = Calma.muted, style = MaterialTheme.typography.bodyMedium)
         }
         if (byCategory) {
-            groupByCategory(movements, names).forEach { g ->
+            groupByCategory(movements.refundsLikeTheirExpense(all), names).forEach { g ->
                 item(key = "cat-${g.movements.first().kind == Kind.INCOME}-${g.title}") {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
                         SectionLabel(g.title, Modifier.weight(1f))

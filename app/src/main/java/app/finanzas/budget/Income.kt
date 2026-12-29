@@ -57,9 +57,19 @@ fun MovementEntity.byCategory(): List<MovementEntity> {
     return listOf(copy(amountCents = rest, split = emptyMap())) + split.map { (id, cents) -> copy(categoryId = id, amountCents = cents, split = emptyMap()) }
 }
 
-/** Gasto neto por categoría (gastos − devoluciones), nunca negativo. */
+/** Cada devolución enlazada, en la categoría del gasto que devuelve (`all` lo incluye aunque sea de otro periodo). */
+fun List<MovementEntity>.refundsLikeTheirExpense(all: List<MovementEntity> = this): List<MovementEntity> = map { m ->
+    val expense = if (m.kind == Kind.REFUND && m.refundOfId != null) all.firstOrNull { it.id == m.refundOfId } else null
+    if (expense?.categoryId != null && expense.split.isEmpty()) m.copy(categoryId = expense.categoryId) else m
+}
+
+/** Gasto variable neto por categoría, para los límites: sin fijos, aplazados ni periódicos, que ya se apartan solos. */
 fun spentByCategory(movements: List<MovementEntity>): Map<Long?, Long> =
-    movements.filter { it.status != Status.DISCARDED && it.fixedId == null && it.installmentId == null && it.periodicId == null && (it.kind == Kind.EXPENSE || it.kind == Kind.REFUND) }
+    netByCategory(movements.filter { it.fixedId == null && it.installmentId == null && it.periodicId == null })
+
+/** Todo el gasto neto por categoría (gastos − devoluciones), nunca negativo. */
+fun netByCategory(movements: List<MovementEntity>): Map<Long?, Long> =
+    movements.filter { it.status != Status.DISCARDED && (it.kind == Kind.EXPENSE || it.kind == Kind.REFUND) }
         .flatMap { it.byCategory() }
         .groupBy { it.categoryId }
         .mapValues { (_, ms) ->

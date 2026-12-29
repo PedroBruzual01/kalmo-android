@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.finanzas.budget.refundsLikeTheirExpense
 import app.finanzas.data.CategoryEntity
 import app.finanzas.domain.formatEuros
 import app.finanzas.ui.components.CalmaCard
@@ -55,7 +56,7 @@ fun StatsScreen(categories: List<CategoryEntity>, onExport: () -> Unit, contentP
     val salaries by c.db.salaries().observeAll().collectAsState(initial = emptyList())
     val cycles = remember(salaries) { pastCycles(LocalDate.now(), salaries.map { it.date }, 6) }
     val perCycle = remember(all, cycles, categories) {
-        cycles.map { cy -> byCategory(all.filter { it.localDate() in cy }, categories) }
+        cycles.map { cy -> byCategory(all.filter { it.localDate() in cy }.refundsLikeTheirExpense(all), categories) }
     }
     // Qué periodo se desglosa: 0 = el actual, 1 = el anterior… (recién cobrada la nómina, el actual está casi vacío).
     var back by rememberSaveable { mutableIntStateOf(0) }
@@ -98,7 +99,7 @@ fun StatsScreen(categories: List<CategoryEntity>, onExport: () -> Unit, contentP
         }
         item {
             CalmaCard(padding = 16.dp) {
-                Text("Gasto variable · últimos 6 meses", Modifier.padding(top = 14.dp, bottom = 12.dp), style = MaterialTheme.typography.titleSmall)
+                Text("Gasto total · últimos 6 meses", Modifier.padding(top = 14.dp, bottom = 12.dp), style = MaterialTheme.typography.titleSmall)
                 val max = (totals.maxOrNull() ?: 0).coerceAtLeast(1)
                 val label = DateTimeFormatter.ofPattern("MMM", Spanish)
                 val description = cycles.zip(totals).joinToString { (cy, t) -> "${cy.endInclusive.format(label)} ${formatEuros(t, false)}" }

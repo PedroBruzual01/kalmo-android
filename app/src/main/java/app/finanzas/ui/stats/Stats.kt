@@ -2,17 +2,17 @@ package app.finanzas.ui.stats
 
 import app.finanzas.budget.CycleRange
 import app.finanzas.budget.currentCycle
-import app.finanzas.budget.spentByCategory
+import app.finanzas.budget.netByCategory
 import app.finanzas.data.CategoryEntity
 import app.finanzas.data.MovementEntity
 import app.finanzas.data.PiggyBankEntity
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-/** Gasto neto por categoría con su nombre, de mayor a menor (sin traspasos ni fijos). */
+/** Gasto neto por categoría con su nombre, de mayor a menor (fijos y aplazados incluidos; sin traspasos). */
 fun byCategory(movements: List<MovementEntity>, categories: List<CategoryEntity>): List<Pair<String, Long>> {
     val names = categories.associate { it.id to it.name }
-    return spentByCategory(movements)
+    return netByCategory(movements)
         .filterValues { it > 0 }
         .map { (id, v) -> (id?.let { names[it] } ?: "Sin categoría") to v }
         .sortedByDescending { it.second }
