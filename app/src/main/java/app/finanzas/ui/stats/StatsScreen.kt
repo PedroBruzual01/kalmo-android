@@ -43,7 +43,7 @@ import app.finanzas.ui.components.PeriodPicker
 import app.finanzas.ui.components.ProgressBar
 import app.finanzas.ui.components.ScreenTitle
 import app.finanzas.ui.components.Spanish
-import app.finanzas.ui.home.localDate
+import app.finanzas.budget.budgetDate
 import app.finanzas.ui.theme.Calma
 import app.finanzas.ui.theme.Numbers
 import java.time.LocalDate
@@ -56,7 +56,7 @@ fun StatsScreen(categories: List<CategoryEntity>, onExport: () -> Unit, contentP
     val salaries by c.db.salaries().observeAll().collectAsState(initial = emptyList())
     val cycles = remember(salaries) { pastCycles(LocalDate.now(), salaries.map { it.date }, 6) }
     val perCycle = remember(all, cycles, categories) {
-        cycles.map { cy -> byCategory(all.filter { it.localDate() in cy }.refundsLikeTheirExpense(all), categories) }
+        cycles.map { cy -> byCategory(all.filter { it.budgetDate() in cy }.refundsLikeTheirExpense(all), categories) }
     }
     // Qué periodo se desglosa: 0 = el actual, 1 = el anterior… (recién cobrada la nómina, el actual está casi vacío).
     var back by rememberSaveable { mutableIntStateOf(0) }

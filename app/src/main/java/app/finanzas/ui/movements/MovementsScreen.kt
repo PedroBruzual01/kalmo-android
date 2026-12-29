@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import java.time.LocalDate
 import app.finanzas.budget.CycleRange
+import app.finanzas.budget.budgetDate
 import app.finanzas.budget.byCategory
 import app.finanzas.budget.nextCycle
 import app.finanzas.budget.previousCycle
@@ -65,7 +66,7 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
     val period = picked ?: cycle
     val searching = query.isNotBlank()
     // `all` sigue entero para «tu parte»/«de Lidl» aunque la devolución caiga en otro periodo.
-    val movements = (if (searching || period == null) all else all.filter { it.localDate() in period }).withoutTransferArrivals()
+    val movements = (if (searching || period == null) all else all.filter { (if (byCategory) it.budgetDate() else it.localDate()) in period }).withoutTransferArrivals()
     val names = categories.mapValues { it.value.name }
     val byDay = movements.groupBy { it.localDate() }
 

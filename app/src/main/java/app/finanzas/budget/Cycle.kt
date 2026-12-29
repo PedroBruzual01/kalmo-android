@@ -1,5 +1,6 @@
 package app.finanzas.budget
 
+import app.finanzas.data.MovementEntity
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -16,6 +17,8 @@ data class CycleRange(val start: LocalDate, val endInclusive: LocalDate) {
 
 private const val FALLBACK_DAY = 27
 private const val END_DAY = 26
+/** Cae dentro del periodo llegue cuando llegue la nómina (del 22 al 2). */
+private const val MID_CYCLE_DAY = 10
 /** Una nómina que se adelanta unos días (festivos) sigue abriendo el ciclo. */
 private const val EARLY_TOLERANCE_DAYS = 5L
 /** Un segundo ingreso grande poco después de la nómina no abre otro ciclo. */
@@ -41,6 +44,16 @@ fun currentCycle(today: LocalDate, salaryDates: List<LocalDate>): CycleRange {
     val start = salary ?: fallback
     val anchor = if (start.dayOfMonth >= 20) start.withDayOfMonth(1) else start.minusMonths(1).withDayOfMonth(1)
     return CycleRange(start, anchor.plusMonths(1).withDayOfMonth(END_DAY))
+}
+
+/**
+ * Día con el que un movimiento cuenta en su periodo. Un fijo cuenta una vez al mes: el cobrado desde el 27 es ya del mes siguiente
+ * aunque la nómina se retrase (y al revés si se adelanta), así que se lleva al centro de su mes. Lo demás, el día que se pagó.
+ */
+fun MovementEntity.budgetDate(zone: ZoneId = ZoneId.systemDefault()): LocalDate {
+    val day = occurredAt.atZone(zone).toLocalDate()
+    if (fixedId == null) return day
+    return (if (day.dayOfMonth >= FALLBACK_DAY) day.plusMonths(1) else day).withDayOfMonth(MID_CYCLE_DAY)
 }
 
 /** Medio mes: desde un borde del periodo cae seguro dentro del periodo vecino. */

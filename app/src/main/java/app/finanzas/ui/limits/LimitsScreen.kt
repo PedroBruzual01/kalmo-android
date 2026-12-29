@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.finanzas.budget.FixedStatus
+import app.finanzas.budget.budgetDate
 import app.finanzas.budget.fixedStatus
 import app.finanzas.budget.dueDate
 import app.finanzas.budget.limitProgress
@@ -58,7 +59,6 @@ import app.finanzas.ui.components.dateField
 import app.finanzas.ui.components.moneyField
 import app.finanzas.ui.components.shortDate
 import app.finanzas.ui.home.HomeState
-import app.finanzas.ui.home.localDate
 import app.finanzas.ui.theme.Calma
 import app.finanzas.ui.theme.Numbers
 import java.time.LocalDate
@@ -91,7 +91,7 @@ fun LimitsScreen(home: HomeState?, categories: List<CategoryEntity>, contentPadd
     val all by c.db.movements().observeAll().collectAsState(initial = emptyList())
     var editing by remember { mutableStateOf<Editing?>(null) }
     val cycle = home?.cycle ?: return
-    val inCycle = all.filter { it.localDate() in cycle }
+    val inCycle = all.filter { it.budgetDate() in cycle }
     val spent = spentByCategory(inCycle)
     val names = categories.associateBy { it.id }
     val today = LocalDate.now()

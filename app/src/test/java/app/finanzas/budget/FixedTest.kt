@@ -36,6 +36,22 @@ class FixedTest {
     }
 
     @Test
+    fun aFixedExpenseCountsOnceInEachPeriodWheneverTheSalaryArrives() {
+        val utc = java.time.ZoneOffset.UTC
+        fun paid(d: LocalDate) = movement(amountCents = 3990, at = d.atTime(9, 0).toInstant(utc)).copy(fixedId = 1)
+        fun d(y: Int, m: Int, day: Int) = LocalDate.of(y, m, day)
+        // La nómina llega un mes el 27, otro el 29, otro el 2 y otro se adelanta al 24.
+        val starts = listOf(d(2026, 11, 27), d(2026, 12, 29), d(2027, 2, 2), d(2027, 2, 24), d(2027, 3, 27))
+        val cycles = starts.zipWithNext { a, b -> CycleRange(a, b.minusDays(1)) }
+        for (day in listOf(1, 5, 24, 26, 27, 28)) {
+            val charges = (0L..5L).map { paid(d(2026, 11, day).plusMonths(it)) }
+            assertEquals("día $day", listOf(1, 1, 1, 1), cycles.map { c -> charges.count { it.budgetDate(utc) in c } })
+        }
+        // Lo que no es fijo cuenta el día que se pagó.
+        assertEquals(d(2026, 12, 27), paid(d(2026, 12, 27)).copy(fixedId = null).budgetDate(utc))
+    }
+
+    @Test
     fun undetectedChargeIsPendingBeforeItsDayAndPaidAfter() {
         assertEquals(FixedStatus.PENDING, fixedStatus(claude, cycle, emptyList(), LocalDate.of(2026, 12, 4)))
         assertEquals(FixedStatus.PAID, fixedStatus(claude, cycle, emptyList(), LocalDate.of(2026, 12, 12)))
