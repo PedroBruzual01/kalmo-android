@@ -18,9 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,13 +60,14 @@ import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.PrimaryButton
 import app.finanzas.ui.components.SectionLabel
 import app.finanzas.ui.components.TransferAccounts
+import app.finanzas.ui.components.UnderlineTabs
 import app.finanzas.ui.components.iconFor
 import app.finanzas.ui.components.shortDate
 import app.finanzas.ui.home.localDate
 import androidx.compose.ui.text.style.TextOverflow
 import app.finanzas.ui.theme.Calma
 
-private val KINDS = listOf(Kind.EXPENSE to "Gasto", Kind.INCOME to "Ingreso", Kind.REFUND to "Devolución", Kind.TRANSFER to "Traspaso")
+private val KINDS = listOf(Kind.EXPENSE to "Gasto", Kind.INCOME to "Ingreso", Kind.TRANSFER to "Traspaso", Kind.REFUND to "Devolución")
 
 /** Editar cualquier movimiento: importe, concepto, cuenta, fecha, categoría, tipo, nota, o eliminarlo. */
 @Composable
@@ -123,11 +121,7 @@ fun EditMovementSheet(movementId: Long, categories: List<CategoryEntity>, preset
             if (m.kind == Kind.TRANSFER) {
                 Text("No cuenta como gasto ni como ingreso. Si no era un traspaso, cambia el tipo y guarda.", style = MaterialTheme.typography.bodySmall, color = Calma.muted)
             }
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                KINDS.forEachIndexed { i, (k, label) ->
-                    SegmentedButton(selected = kind == k, onClick = { kind = k }, shape = SegmentedButtonDefaults.itemShape(i, KINDS.size), icon = {}) { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
-                }
-            }
+            UnderlineTabs(KINDS.map { it.second }, KINDS.indexOfFirst { it.first == kind }) { kind = KINDS[it].first }
             OutlinedTextField(
                 amount, { amount = it }, Modifier.fillMaxWidth(), label = { Text("Importe (€)") }, singleLine = true,
                 isError = cents == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(16.dp),

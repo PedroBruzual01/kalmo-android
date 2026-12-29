@@ -29,6 +29,7 @@ import app.finanzas.ui.components.LocalContainer
 import app.finanzas.ui.components.MovementRow
 import app.finanzas.ui.components.ScreenTitle
 import app.finanzas.ui.components.SectionLabel
+import app.finanzas.ui.components.UnderlineTabs
 import app.finanzas.ui.components.dayTitle
 import app.finanzas.ui.home.localDate
 import app.finanzas.ui.theme.Calma
@@ -48,11 +49,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.ui.graphics.Color
 import app.finanzas.ui.components.shortDate
 
 @Composable
@@ -95,23 +91,7 @@ fun MovementsScreen(categories: Map<Long, CategoryEntity>, onOpen: (MovementEnti
             )
         }
         item {
-            // Pestañas con subrayado: sin bordes ni fondo, la línea se desliza a la elegida.
-            val selected = if (byCategory) 1 else 0
-            SecondaryTabRow(
-                selectedTabIndex = selected,
-                containerColor = Color.Transparent,
-                contentColor = Calma.accent,
-                indicator = { TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(selected, matchContentSize = true), color = Calma.accent) },
-                divider = { HorizontalDivider(color = Calma.line) },
-            ) {
-                listOf("Por día", "Por categoría").forEachIndexed { i, label ->
-                    Tab(
-                        selected = selected == i, onClick = { byCategory = i == 1 },
-                        selectedContentColor = Calma.accent, unselectedContentColor = Calma.muted,
-                        text = { Text(label, style = MaterialTheme.typography.titleSmall) },
-                    )
-                }
-            }
+            UnderlineTabs(listOf("Por día", "Por categoría"), if (byCategory) 1 else 0) { byCategory = it == 1 }
         }
         if (!searching && period != null) item {
             val isCurrent = cycle == null || period == cycle
