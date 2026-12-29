@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.finanzas.budget.withTypedBalance
 import app.finanzas.data.AccountEntity
 import app.finanzas.domain.Account
 import app.finanzas.entry.amountInputCents
@@ -121,7 +122,7 @@ private fun AccountDialog(account: AccountEntity, isNew: Boolean, onDismiss: () 
                     val cents = if (balance.any(Char::isDigit)) amountInputCents(balance) ?: 0L else null
                     c.db.accounts().upsert(
                         (c.db.accounts().all().firstOrNull { it.key == account.key } ?: account)
-                            .copy(name = name.trim(), pkg = pkg, salary = salary).let { if (cents != null) it.copy(balanceCents = cents, balanceAt = Instant.now()) else it },
+                            .copy(name = name.trim(), pkg = pkg, salary = salary).let { if (cents != null) it.withTypedBalance(cents, isNew, Instant.now()) else it },
                     )
                     if (salary) c.db.accounts().setSalary(account.key)
                 }

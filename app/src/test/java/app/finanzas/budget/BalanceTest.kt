@@ -193,3 +193,27 @@ class BalanceAtTest {
         assertNull(totalBalanceAt(listOf(AccountEntity(Account.CASH, "Efectivo")), ms, t0))
     }
 }
+
+/** El saldo que escribe el usuario en Ajustes. */
+class TypedBalanceTest {
+    private val now = Instant.parse("2026-12-20T09:00:00Z")
+    private val savings = AccountEntity("A1", "Ahorros")
+    private val before = movement(amountCents = 200000, kind = Kind.TRANSFER, at = now.minusSeconds(86400)).copy(account = "A1", direction = Direction.IN)
+
+    @Test
+    fun aNewAccountOpenedAtZeroCountsMoneyDatedBeforeItWasCreated() {
+        val a = savings.withTypedBalance(0, isNew = true, now = now)
+        assertEquals(200000L, accountBalances(listOf(a), listOf(before)).single().cents)
+        assertEquals(0L, balanceAt(a, listOf(before), before.occurredAt.minusSeconds(1)))
+        assertEquals(200000L, balanceAt(a, listOf(before), now))
+    }
+
+    @Test
+    fun aRealBalanceAlreadyIncludesWhatCameBefore() {
+        val a = savings.withTypedBalance(200000, isNew = true, now = now)
+        assertEquals(200000L, accountBalances(listOf(a), listOf(before)).single().cents)
+        // Dejar a 0 una cuenta que ya existía es su saldo de hoy.
+        val emptied = savings.withTypedBalance(0, isNew = false, now = now)
+        assertEquals(0L, accountBalances(listOf(emptied), listOf(before)).single().cents)
+    }
+}

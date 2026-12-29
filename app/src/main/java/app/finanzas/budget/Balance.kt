@@ -27,7 +27,7 @@ private fun MovementEntity.signed(): Long = if (direction == Direction.IN) amoun
  */
 fun balanceAt(a: AccountEntity, movements: List<MovementEntity>, t: java.time.Instant): Long? {
     val base = a.balanceCents ?: return null
-    val since = a.balanceAt ?: return base
+    val since = a.balanceAt ?: java.time.Instant.MIN
     val mine = movements.filter { it.account == a.key && it.status != Status.DISCARDED }
     return if (t >= since) base + mine.filter { it.occurredAt > since && it.occurredAt <= t }.sumOf { it.signed() }
     else base - mine.filter { it.occurredAt > t && it.occurredAt <= since }.sumOf { it.signed() }
@@ -36,3 +36,10 @@ fun balanceAt(a: AccountEntity, movements: List<MovementEntity>, t: java.time.In
 /** Suma de los saldos de las cuentas con saldo en el instante `t`; null si ninguna tiene saldo. */
 fun totalBalanceAt(accounts: List<AccountEntity>, movements: List<MovementEntity>, t: java.time.Instant): Long? =
     accounts.mapNotNull { balanceAt(it, movements, t) }.takeIf { it.isNotEmpty() }?.sum()
+
+/**
+ * Saldo escrito a mano: es el de ahora y lo anterior ya está dentro. Salvo una cuenta nueva a 0: empieza vacía y suma
+ * todo lo que se le apunte, aunque lleve fecha de antes de crearla en Kalmo.
+ */
+fun AccountEntity.withTypedBalance(cents: Long, isNew: Boolean, now: java.time.Instant): AccountEntity =
+    copy(balanceCents = cents, balanceAt = now.takeUnless { isNew && cents == 0L })
